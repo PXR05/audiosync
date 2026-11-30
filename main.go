@@ -1,0 +1,218 @@
+package main
+
+import (
+	"fmt"
+	"log"
+	"sync"
+	"time"
+
+	"cymatic-sync/internal/app"
+	"cymatic-sync/internal/config"
+	"cymatic-sync/internal/devices"
+	"cymatic-sync/internal/syncer"
+	"github.com/egoist/mygo"
+)
+
+var (
+	EventDevicesUpdated = mygo.NewEvent[app.DevicesPayload]("devices-updated")
+	EventSyncProgress   = mygo.NewEvent[[]syncer.SyncJob]("sync-progress")
+	EventSyncLog        = mygo.NewEvent[syncer.LogEntry]("sync-log")
+)
+
+func main() {
+	if !mygo.App.RequestSingleInstanceLock() {
+		return
+	}
+
+	store, err := config.OpenStore("")
+	if err != nil {
+		log.Fatalf("open config store: %v", err)
+	}
+
+	var (
+		winMu    sync.RWMutex
+		mainWin  *mygo.Window
+		quitting bool
+		engine   *syncer.Engine
+		watcher  *devices.Watcher
+	)
+
+	getWin := func() *mygo.Window {
+		winMu.RLock()
+		defer winMu.RUnlock()
+		return mainWin
+	}
+
+	showMainWin := func() {
+		w := getWin()
+		if w == nil {
+			return
+		}
+		w.Show()
+		w.Focus()
+	}
+
+	var prevJobStatus sync.Map
+
+	watcher = devices.NewWatcher(store, 1500*time.Millisecond, func(
+		statuses []devices.DeviceStatus,
+		detected []devices.DetectedVolume,
+		attachedIDs, _ []string,
+	) {
+		_ = EventDevicesUpdated.Broadcast(app.DevicesPayload{
+			Statuses: statuses,
+			Detected: detected,
+		})
+
+		settings := store.Settings()
+		if !settings.AutoSyncOnAttach || len(attachedIDs) == 0 || engine == nil {
+			return
+		}
+		for _, devID := range attachedIDs {
+			dev, ok := store.GetDevice(devID)
+			if !ok || !dev.AutoSync {
+				continue
+			}
+			delay := time.Duration(settings.AutoSyncDebounceSec) * time.Second
+			go func(id string, d time.Duration) {
+				if d > 0 {
+					time.Sleep(d)
+				}
+				_, _ = engine.SyncDevice(id)
+			}(devID, delay)
+		}
+	})
+
+	engine = syncer.NewEngine(
+		store,
+		watcher,
+		func(jobs []syncer.SyncJob) {
+			_ = EventSyncProgress.Broadcast(jobs)
+
+			if store.Settings().Notifications {
+				for _, j := range jobs {
+					prev, loaded := prevJobStatus.Load(j.ID)
+					if loaded && prev == j.Status {
+						continue
+					}
+					prevJobStatus.Store(j.ID, j.Status)
+					if j.Status == syncer.JobCompleted && (j.FilesCopied > 0 || j.FilesDeleted > 0) {
+						mygo.NewNotification(mygo.NotificationOptions{
+							ID:    "sync-" + j.ID,
+							Title: "AudioSync — " + j.DeviceName,
+							Body:  fmt.Sprintf("%d copied, %d skipped, %d deleted", j.FilesCopied, j.FilesSkipped, j.FilesDeleted),
+						}).Show()
+					} else if j.Status == syncer.JobFailed {
+						mygo.NewNotification(mygo.NotificationOptions{
+							ID:    "sync-" + j.ID,
+							Title: "AudioSync failed — " + j.DeviceName,
+							Body:  j.Error,
+						}).Show()
+					}
+				}
+			}
+		},
+		func(entry syncer.LogEntry) {
+			_ = EventSyncLog.Broadcast(entry)
+		},
+	)
+
+	svc := app.NewSyncService(store, watcher, engine, getWin)
+	mygo.Bind(svc)
+
+	mygo.App.OnSecondInstance(func(_ []string, _ string) {
+		showMainWin()
+	})
+
+	mygo.App.OnBeforeQuit(func(_ *mygo.QuitEvent) {
+		winMu.Lock()
+		quitting = true
+		winMu.Unlock()
+		watcher.Stop()
+		engine.CancelAll()
+	})
+
+	mygo.App.WhenReady(func() {
+		settings := store.Settings()
+		_ = mygo.App.SetOpenAtLogin(settings.OpenAtLogin)
+
+		startHidden := settings.StartMinimized || mygo.App.WasOpenedAtLogin()
+		win := mygo.NewWindow(mygo.WindowOptions{
+			Title:           "AudioSync",
+			Width:           1120,
+			Height:          760,
+			MinWidth:        780,
+			MinHeight:       540,
+			TitleBarStyle:   mygo.TitleBarHidden,
+			TitleBarHeight:  44,
+			Hidden:          startHidden,
+			BackgroundColor: "light-dark(#f7f7f7, #0a0a0a)",
+			StateKey:        "main",
+			URL:             "/",
+		})
+
+		winMu.Lock()
+		mainWin = win
+		winMu.Unlock()
+
+		win.OnClose(func(e *mygo.CloseEvent) {
+			winMu.RLock()
+			isQuitting := quitting
+			winMu.RUnlock()
+			if !isQuitting && store.Settings().MinimizeToTray {
+				e.PreventDefault()
+				win.Hide()
+			}
+		})
+
+		trayMenu := mygo.NewMenu([]*mygo.MenuItem{
+			{
+				Label: "Open AudioSync",
+				Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
+					showMainWin()
+				},
+			},
+			{
+				Label: "Sync All Connected",
+				Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
+					engine.SyncAllConnected()
+				},
+			},
+			mygo.Separator(),
+			{
+				Label: "Quit",
+				Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
+					winMu.Lock()
+					quitting = true
+					winMu.Unlock()
+					mygo.App.Quit()
+				},
+			},
+		})
+
+		tray, err := mygo.NewTray(mygo.TrayOptions{
+			ID:             "audiosync-tray",
+			Icon:           app.TrayIconPNG(),
+			IconIsTemplate: false,
+			ToolTip:        "AudioSync",
+			Menu:           trayMenu,
+		})
+		if err != nil {
+			log.Printf("tray init error: %v", err)
+		} else {
+			tray.OnClick(func() {
+				if win.IsVisible() {
+					win.Focus()
+				} else {
+					showMainWin()
+				}
+			})
+		}
+
+		watcher.Start()
+	})
+
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}

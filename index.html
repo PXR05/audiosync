@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        var cs = localStorage.getItem("color-scheme");
+        if (cs === "light" || cs === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = cs;
+        }
+        var fs = localStorage.getItem("font-size");
+        if (fs === "small" || fs === "medium" || fs === "large" || fs === "xlarge") {
+          document.documentElement.dataset.fontSize = fs;
+        }
+      } catch (e) {}
+    </script>
+    <title>AudioSync</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

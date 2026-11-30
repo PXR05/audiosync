@@ -1,0 +1,185 @@
+:root {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+
+  --bg-light: #f7f7f7;
+  --bg-dark: #0a0a0a;
+  --surface-light: #ffffff;
+  --surface-dark: #141414;
+  --surface-subtle-light: #ededed;
+  --surface-subtle-dark: #222222;
+  --fg-light: #262626;
+  --fg-dark: #e5e5e5;
+  --fg-strong-light: #0a0a0a;
+  --fg-strong-dark: #ffffff;
+  --muted-light: #737373;
+  --muted-dark: #8a8a8a;
+  --border-light: rgba(0, 0, 0, 0.08);
+  --border-dark: rgba(255, 255, 255, 0.09);
+  --border-strong-light: rgba(0, 0, 0, 0.16);
+  --border-strong-dark: rgba(255, 255, 255, 0.18);
+
+  --primary-bg-light: #0a0a0a;
+  --primary-bg-dark: #ffffff;
+  --primary-fg-light: #ffffff;
+  --primary-fg-dark: #0a0a0a;
+
+  --accent-light: #0a0a0a;
+  --accent-dark: #ffffff;
+  --accent-soft-light: #ebebeb;
+  --accent-soft-dark: rgba(255, 255, 255, 0.12);
+
+    --ok-light: #16a34a;
+  --ok-dark: #34d399;
+  --ok-soft-light: rgba(22, 163, 74, 0.1);
+  --ok-soft-dark: rgba(52, 211, 153, 0.14);
+
+  --live-light: #2563eb;
+  --live-dark: #60a5fa;
+  --live-soft-light: rgba(37, 99, 235, 0.1);
+  --live-soft-dark: rgba(96, 165, 250, 0.15);
+
+  --warn-light: #d97706;
+  --warn-dark: #fbbf24;
+  --warn-soft-light: rgba(217, 119, 6, 0.11);
+  --warn-soft-dark: rgba(251, 191, 36, 0.15);
+
+  --danger-light: #dc2626;
+  --danger-dark: #f87171;
+  --danger-soft-light: rgba(220, 38, 38, 0.1);
+  --danger-soft-dark: rgba(248, 113, 113, 0.15);
+
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  --bg: light-dark(var(--bg-light), var(--bg-dark));
+  --surface: light-dark(var(--surface-light), var(--surface-dark));
+  --surface-subtle: light-dark(var(--surface-subtle-light), var(--surface-subtle-dark));
+  --fg: light-dark(var(--fg-light), var(--fg-dark));
+  --fg-strong: light-dark(var(--fg-strong-light), var(--fg-strong-dark));
+  --muted: light-dark(var(--muted-light), var(--muted-dark));
+  --border: light-dark(var(--border-light), var(--border-dark));
+  --border-strong: light-dark(var(--border-strong-light), var(--border-strong-dark));
+  --primary-bg: light-dark(var(--primary-bg-light), var(--primary-bg-dark));
+  --primary-fg: light-dark(var(--primary-fg-light), var(--primary-fg-dark));
+  --accent: light-dark(var(--accent-light), var(--accent-dark));
+  --accent-soft: light-dark(var(--accent-soft-light), var(--accent-soft-dark));
+  --ok: light-dark(var(--ok-light), var(--ok-dark));
+  --ok-soft: light-dark(var(--ok-soft-light), var(--ok-soft-dark));
+  --live: light-dark(var(--live-light), var(--live-dark));
+  --live-soft: light-dark(var(--live-soft-light), var(--live-soft-dark));
+  --warn: light-dark(var(--warn-light), var(--warn-dark));
+  --warn-soft: light-dark(var(--warn-soft-light), var(--warn-soft-dark));
+  --danger: light-dark(var(--danger-light), var(--danger-dark));
+  --danger-soft: light-dark(var(--danger-soft-light), var(--danger-soft-dark));
+
+  --scrollbar-thumb: light-dark(rgba(0, 0, 0, 0.16), rgba(255, 255, 255, 0.16));
+  --scrollbar-track: transparent;
+
+  accent-color: var(--fg-strong);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-width: thin;
+}
+
+html {
+  font-size: 14px;
+}
+
+html[data-font-size="small"] {
+  font-size: 12.5px;
+}
+
+html[data-font-size="medium"] {
+  font-size: 14px;
+}
+
+html[data-font-size="large"] {
+  font-size: 15.5px;
+}
+
+html[data-font-size="xlarge"] {
+  font-size: 17px;
+}
+
+@supports not (scrollbar-color: auto) {
+  :root {
+    scrollbar-width: auto;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 999px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+@keyframes viewEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pulseDot {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+
+  50% {
+    transform: scale(1.35);
+    opacity: 0.6;
+  }
+}
+
+@keyframes progressShimmer {
+  from {
+    background-position: 200% 0;
+  }
+
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .page-animate {
+    animation: viewEnter 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .status-dot.live {
+    animation: pulseDot 1.6s ease-in-out infinite;
+  }
+
+  .progress-fill.live {
+    background: linear-gradient(
+      90deg,
+      var(--live) 0%,
+      light-dark(#60a5fa, #93c5fd) 50%,
+      var(--live) 100%
+    );
+    background-size: 200% 100%;
+    animation: progressShimmer 1.8s linear infinite;
+  }
+}
