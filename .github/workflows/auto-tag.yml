@@ -1,0 +1,62 @@
+name: Auto Tag
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - mygo.config.ts
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tag:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    concurrency: audio-sync-auto-tag
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.11"
+      - name: Install frontend dependencies
+        run: bun install --frozen-lockfile
+      - name: Read config version and create tag
+        id: tag
+        shell: bash
+        run: |
+          version=$(bun -e 'import config from "./mygo.config.ts"; console.log(config.version)')
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Set version in mygo.config.ts to a value such as 1.2.3 or 1.2.3-beta.1."
+            exit 1
+          fi
+
+          tag="v$version"
+          ref="refs/tags/$tag"
+          if git ls-remote --exit-code --refs origin "$ref"; then
+            echo "Tag $tag already exists."
+            exit 0
+          elif [[ $? != 2 ]]; then
+            echo "::error::Could not check whether $tag exists."
+            exit 1
+          fi
+
+          git -c user.name='github-actions[bot]' \
+            -c user.email='github-actions[bot]@users.noreply.github.com' \
+            tag -a "$tag" -m "Release $tag"
+          git push origin "$ref"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: tag
+    if: needs.tag.outputs.tag != ''
+    uses: ./.github/workflows/release.yml
+    permissions:
+      contents: write
+    with:
+      tag: ${{ needs.tag.outputs.tag }}
