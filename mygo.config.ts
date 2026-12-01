@@ -3,7 +3,7 @@ import { defineConfig } from "mygo-cli";
 export default defineConfig({
   name: "AudioSync",
   identifier: "com.audiosync.app",
-  version: "0.2.1",
+  version: "0.2.2",
   devUrl: "http://localhost:5173",
   devCommand: "bun run dev:web",
   buildCommand: "bun run build:web",

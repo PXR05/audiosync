@@ -207,6 +207,7 @@ func TestAudioConversionAndIncrementalSkip(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := exec.Command(ff.Path, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-t", "0.1", wavPath)
+	hideCommandWindow(cmd)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("failed to generate test wav: %v (%s)", err, string(out))
 	}
