@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <title>AudioSync | Plug in. Sync your music.</title>
+  <meta name="description"
+    content="Copy playlists, albums, and folders from Navidrome, Jellyfin, SMB, or local libraries to any USB player or SD card." />
+  <meta property="og:title" content="AudioSync" />
+  <meta property="og:description"
+    content="Plug in. Sync your music. Navidrome, Jellyfin, SMB, and local folders to any USB player or SD card." />
+  <meta property="og:type" content="website" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" />
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="stylesheet" href="style.css" />
+  <script defer src="script.js"></script>
+</head>
+
+<body>
+  <section class="band band-primary hero-band">
+    <div class="wrap">
+      <header class="topbar">
+        <a class="brand" href="#">
+          <span class="brand-mark" aria-hidden="true">
+            <span class="brand-circle"></span>
+          </span>
+          <span>AudioSync</span>
+        </a>
+        <nav class="topnav" aria-label="Primary">
+          <a href="https://github.com/PXR05/audiosync" target="_blank" rel="noopener">GitHub &nearr;</a>
+        </nav>
+      </header>
+
+      <div class="hero-split">
+        <h1 class="display-title">Plug in.<br />Sync your music.</h1>
+
+        <div class="hero-right">
+          <p class="hero-sub">
+            Copy playlists, albums, and folders from Navidrome, Jellyfin, SMB, or local libraries to any USB player or
+            SD card.
+          </p>
+
+          <div class="split-download" id="dl-split">
+            <a class="btn btn-primary split-main" id="hero-dl-btn"
+              href="https://github.com/PXR05/audiosync/releases/latest">
+              Download
+            </a>
+            <button class="btn btn-primary split-toggle" id="dl-picker-trigger" type="button"
+              popovertarget="dl-picker-panel" aria-expanded="false" aria-label="Choose OS and architecture">
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2.5 4.5 6 8l3.5-3.5" />
+              </svg>
+            </button>
+
+            <div id="dl-picker-panel" popover="auto" class="dl-popover">
+              <div class="dl-group">
+                <span class="dl-group-label" id="dl-os-label">Operating system</span>
+                <div class="seg-group" role="group" aria-labelledby="dl-os-label">
+                  <button type="button" class="seg-btn" data-os="windows" aria-pressed="true">Windows</button>
+                  <button type="button" class="seg-btn" data-os="macos" aria-pressed="false">macOS</button>
+                  <button type="button" class="seg-btn" data-os="linux" aria-pressed="false">Linux</button>
+                </div>
+              </div>
+
+              <div class="dl-group" id="dl-arch-group">
+                <span class="dl-group-label" id="dl-arch-label">Architecture</span>
+                <div class="seg-group" id="dl-arch-row" role="group" aria-labelledby="dl-arch-label">
+                  <button type="button" class="seg-btn" data-arch="amd64" aria-pressed="true">x64</button>
+                  <button type="button" class="seg-btn" data-arch="arm64" aria-pressed="false">ARM64</button>
+                </div>
+                <div class="seg-static" id="dl-arch-universal" hidden>Universal (Apple Silicon &amp; Intel)</div>
+              </div>
+
+              <div class="dl-group" id="dl-pkg-row" hidden>
+                <span class="dl-group-label" id="dl-pkg-label">Package</span>
+                <div class="seg-group" role="group" aria-labelledby="dl-pkg-label">
+                  <button type="button" class="seg-btn" data-pkg="deb" aria-pressed="true">.deb</button>
+                  <button type="button" class="seg-btn" data-pkg="rpm" aria-pressed="false">.rpm</button>
+                  <button type="button" class="seg-btn" data-pkg="targz" aria-pressed="false">.tar.gz</button>
+                </div>
+              </div>
+
+              <div class="dl-popover-foot">
+                <span class="dl-asset-name" id="dl-asset-name">audiosync-setup-amd64.exe</span>
+                <a class="dl-all-link" href="https://github.com/PXR05/audiosync/releases/latest" target="_blank"
+                  rel="noopener">
+                  All releases &nearr;
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="preview-frame">
+        <picture>
+          <source srcset="assets/screenshot-dark.png" media="(prefers-color-scheme: dark)" />
+          <img src="assets/screenshot-light.png"
+            alt="AudioSync desktop workspace showing music sources, connected devices, sync rules, and an active transfer"
+            width="1120" height="760" fetchpriority="high" />
+        </picture>
+      </div>
+    </div>
+  </section>
+
+  <section class="band band-inverted bento-band" aria-labelledby="bento-heading">
+    <div class="wrap">
+      <div class="bento-head">
+        <h2 class="bento-title" id="bento-heading">Built for offline players.</h2>
+        <span class="version-pill" id="latest-version">v0.2.1</span>
+      </div>
+
+      <div class="bento-grid">
+        <article class="bento-card solid span-7">
+          <div>
+            <h3>Any library.</h3>
+            <p>
+              Pull tracks from local folders, SMB shares, Subsonic or Navidrome, Jellyfin, and AudioStream.
+            </p>
+          </div>
+          <div class="tag-row">
+            <span>LOCAL</span>
+            <span>SMB</span>
+            <span>NAVIDROME</span>
+            <span>JELLYFIN</span>
+            <span>AUDIOSTREAM</span>
+          </div>
+        </article>
+
+        <article class="bento-card outline span-5">
+          <div>
+            <h3>Plug in, walk away.</h3>
+            <p>
+              Matches USB players and SD cards by volume ID and syncs automatically from the system tray.
+            </p>
+          </div>
+        </article>
+
+        <article class="bento-card outline span-5">
+          <div>
+            <h3>Only what fits.</h3>
+            <p>
+              Filter by artists, albums, or playlists, and organize into Artist/Album, Album, Playlist, or flat folders.
+            </p>
+          </div>
+        </article>
+
+        <article class="bento-card solid span-7">
+          <div>
+            <h3>Convert &amp; verify on the fly.</h3>
+            <p>
+              Transcode FLAC to Opus, MP3, M4A, OGG, or WAV with FFmpeg without touching originals. Preview changes
+              first, write atomically, and pick Keep all or Mirror mode.
+            </p>
+          </div>
+          <div class="tag-row">
+            <span>FLAC &rarr; OPUS</span>
+            <span>PREVIEW</span>
+            <span>ATOMIC</span>
+            <span>KEEP ALL / MIRROR</span>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <footer class="band band-primary footer-band">
+    <div class="wrap footer-inner">
+      <div class="footer-left">
+        <span class="footer-brand">AudioSync</span>
+        <span class="footer-meta">Windows &middot; macOS &middot; Linux &middot; Optional FFmpeg</span>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/PXR05/audiosync" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/PXR05/audiosync/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/PXR05/audiosync/issues" target="_blank" rel="noopener">Issues</a>
+      </div>
+    </div>
+  </footer>
+</body>
+
+</html>
