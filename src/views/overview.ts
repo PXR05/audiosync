@@ -132,18 +132,15 @@ export function renderOverview(state: AppState): string {
       <div class="bento-card bento-span-5">
         <div class="bento-card-head">
           <span class="bento-card-title">Connected devices</span>
-          <div class="row-actions">
-            <span class="pill ${connected.length > 0 ? "ok" : ""}">${connected.length} online</span>
-            <button type="button" class="btn-ghost btn-sm" data-action="add-device" title="Add target device" aria-label="Add target device" style="padding:0.3rem">
-              ${icons.plus(16)}
-            </button>
-          </div>
+          <button type="button" class="btn-ghost btn-sm" data-action="add-device" title="Add target device" aria-label="Add target device" style="padding:0.3rem">
+            ${icons.plus(16)}
+          </button>
         </div>
         ${
           connected.length === 0
             ? renderEmptyCard({
                 icon: icons.devices(19),
-                message: "No registered devices plugged in right now.",
+                message: "No devices plugged in right now.",
                 inset: true,
               })
             : `<div class="stack-sm">
@@ -175,7 +172,7 @@ export function renderOverview(state: AppState): string {
             ? renderEmptyCard({
                 icon: icons.mappings(19),
                 message: canCreateRule
-                  ? "No sync rules yet. Create one to link a source and device."
+                  ? "No rules yet. Create one to link a source and device."
                   : "Add a source and a device first to create sync rules.",
                 actionHtml: canCreateRule
                   ? `<button type="button" class="btn-primary btn-sm" data-action="add-mapping">New rule</button>`
@@ -202,7 +199,6 @@ function jobSubtitle(j: SyncJob): string {
 
 function renderActiveJob(j: SyncJob): string {
   const pct = jobProgressPct(j);
-  const n = j.activeTransfers?.length || 0;
 
   return `
     <div class="inset-card clickable" data-job-card="${esc(j.id)}" data-action="open-job" data-id="${esc(j.id)}" style="gap:10px">
@@ -214,13 +210,9 @@ function renderActiveJob(j: SyncJob): string {
             <div class="row-sub" data-job-sub>${esc(jobSubtitle(j))}</div>
           </div>
         </div>
-        <div class="row-actions">
-          <span class="pill live" data-job-count>${n > 0 ? `${n} concurrent` : esc(j.status)}</span>
-          <button type="button" class="btn-sm btn-danger" data-action="cancel-job" data-id="${esc(j.id)}">Cancel</button>
-        </div>
+        <button type="button" class="btn-sm btn-danger" data-action="cancel-job" data-id="${esc(j.id)}">Cancel</button>
       </div>
       ${renderProgressBar(pct, "live", "data-job-fill")}
-      <div class="row-sub" style="font-size:0.82rem">Click to view all active transfers</div>
     </div>
   `;
 }

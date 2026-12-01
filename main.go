@@ -99,13 +99,13 @@ func main() {
 					if j.Status == syncer.JobCompleted && (j.FilesCopied > 0 || j.FilesDeleted > 0) {
 						mygo.NewNotification(mygo.NotificationOptions{
 							ID:    "sync-" + j.ID,
-							Title: "AudioSync — " + j.DeviceName,
+							Title: "AudioSync - " + j.DeviceName,
 							Body:  fmt.Sprintf("%d copied, %d skipped, %d deleted", j.FilesCopied, j.FilesSkipped, j.FilesDeleted),
 						}).Show()
 					} else if j.Status == syncer.JobFailed {
 						mygo.NewNotification(mygo.NotificationOptions{
 							ID:    "sync-" + j.ID,
-							Title: "AudioSync failed — " + j.DeviceName,
+							Title: "AudioSync failed - " + j.DeviceName,
 							Body:  j.Error,
 						}).Show()
 					}

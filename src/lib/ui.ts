@@ -152,7 +152,6 @@ export function renderDeviceItem(
           </div>
           <button type="button" class="btn-sm" data-action="sync-device" data-id="${esc(device.id)}" ${mappingCount === 0 ? "disabled" : ""}>Sync</button>
         </div>
-        ${progress}
       </div>
     `;
   }

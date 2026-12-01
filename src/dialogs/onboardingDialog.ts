@@ -62,7 +62,7 @@ export function openOnboardingWizard(
           <div class="wizard-hero">
             <div class="squircle lg inverted">${icons.sparkles(22)}</div>
             <h1 id="onboarding-title">Welcome to AudioSync</h1>
-            <p>Sync your music libraries to USB players, SD cards, and local folders — fast, atomic, and automatic.</p>
+            <p>Sync your music libraries to USB players, SD cards, and local folders.</p>
           </div>
           <div class="wizard-preview-grid">
             <div class="wizard-preview-card">
@@ -216,11 +216,10 @@ export function openOnboardingWizard(
       const devOnline = canLink && isDevOnline(devId);
       footEl.innerHTML = `
         <button type="button" class="btn-ghost btn-sm" id="ob-back">Back</button>
-        ${
-          devOnline
-            ? `<button type="button" class="btn-soft btn-sm" id="ob-finish-only">Finish</button>
+        ${devOnline
+          ? `<button type="button" class="btn-soft btn-sm" id="ob-finish-only">Finish</button>
                <button type="submit" class="btn-primary btn-sm">Finish &amp; sync now</button>`
-            : `<button type="submit" class="btn-primary btn-sm">Finish setup</button>`
+          : `<button type="submit" class="btn-primary btn-sm">Finish setup</button>`
         }
       `;
       footEl.querySelector("#ob-back")?.addEventListener("click", () => {

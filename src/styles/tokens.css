@@ -3,11 +3,11 @@
   --font-mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
 
   --bg-light: #f7f7f7;
-  --bg-dark: #0a0a0a;
+  --bg-dark: #000;
   --surface-light: #ffffff;
-  --surface-dark: #141414;
+  --surface-dark: #090909;
   --surface-subtle-light: #ededed;
-  --surface-subtle-dark: #222222;
+  --surface-subtle-dark: #111111;
   --fg-light: #262626;
   --fg-dark: #e5e5e5;
   --fg-strong-light: #0a0a0a;
@@ -29,7 +29,7 @@
   --accent-soft-light: #ebebeb;
   --accent-soft-dark: rgba(255, 255, 255, 0.12);
 
-    --ok-light: #16a34a;
+  --ok-light: #16a34a;
   --ok-dark: #34d399;
   --ok-soft-light: rgba(22, 163, 74, 0.1);
   --ok-soft-dark: rgba(52, 211, 153, 0.14);
