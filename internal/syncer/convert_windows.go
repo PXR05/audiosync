@@ -9,7 +9,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func hideCommandWindow(cmd *exec.Cmd) {
+func HideCommandWindow(cmd *exec.Cmd) {
 	if cmd == nil {
 		return
 	}

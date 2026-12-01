@@ -1,4 +1,4 @@
-package updater
+package tests
 
 import (
 	"context"
@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"cymatic-sync/internal/updater"
 )
 
 func TestCompareVersions(t *testing.T) {
@@ -25,14 +27,14 @@ func TestCompareVersions(t *testing.T) {
 	}
 
 	for _, tc := range tests {
-		if got := CompareVersions(tc.a, tc.b); got != tc.want {
+		if got := updater.CompareVersions(tc.a, tc.b); got != tc.want {
 			t.Errorf("CompareVersions(%q, %q) = %d, want %d", tc.a, tc.b, got, tc.want)
 		}
 	}
 }
 
 func TestSelectAsset(t *testing.T) {
-	assets := []ReleaseAsset{
+	assets := []updater.ReleaseAsset{
 		{Name: "audiosync-0.2.0-setup-amd64.exe", DownloadURL: "https://example.com/win-amd64.exe"},
 		{Name: "audiosync-0.2.0-setup-arm64.exe", DownloadURL: "https://example.com/win-arm64.exe"},
 		{Name: "audiosync-0.2.0-darwin-universal.dmg", DownloadURL: "https://example.com/mac.dmg"},
@@ -56,25 +58,25 @@ func TestSelectAsset(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		got, ok := SelectAsset(assets, tc.goos, tc.goarch)
+		got, ok := updater.SelectAsset(assets, tc.goos, tc.goarch)
 		if ok != tc.wantOK || got.Name != tc.wantName {
 			t.Errorf("SelectAsset(%s/%s) = (%q, %v), want (%q, %v)", tc.goos, tc.goarch, got.Name, ok, tc.wantName, tc.wantOK)
 		}
 	}
 
-	if _, ok := SelectAsset(nil, "windows", "amd64"); ok {
+	if _, ok := updater.SelectAsset(nil, "windows", "amd64"); ok {
 		t.Fatal("expected false for empty assets")
 	}
 }
 
-func newTestManager(serverURL string) *Manager {
-	m := NewManager(nil)
-	m.apiBaseURL = serverURL
-	m.currentVersionFn = func() string { return "0.1.0" }
-	m.goos = "windows"
-	m.goarch = "amd64"
-	m.nativeEnabledFn = func() bool { return false }
-	return m
+func newTestManager(serverURL string) *updater.Manager {
+	return updater.NewManagerWithOptions(updater.ManagerOptions{
+		APIBaseURL:       serverURL,
+		CurrentVersionFn: func() string { return "0.1.0" },
+		GOOS:             "windows",
+		GOARCH:           "amd64",
+		NativeEnabledFn:  func() bool { return false },
+	})
 }
 
 func TestManagerCheck_NewReleaseAvailable(t *testing.T) {
@@ -99,7 +101,7 @@ func TestManagerCheck_NewReleaseAvailable(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Check failed: %v", err)
 	}
-	if st.Status != StatusAvailable || !st.UpdateAvailable {
+	if st.Status != updater.StatusAvailable || !st.UpdateAvailable {
 		t.Fatalf("unexpected status: %+v", st)
 	}
 	if st.LatestVersion != "0.2.0" {
@@ -131,7 +133,7 @@ func TestManagerCheck_UpToDateAndNotFound(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Check failed: %v", err)
 	}
-	if st.Status != StatusUpToDate || st.UpdateAvailable {
+	if st.Status != updater.StatusUpToDate || st.UpdateAvailable {
 		t.Fatalf("expected up-to-date, got %+v", st)
 	}
 
@@ -145,7 +147,7 @@ func TestManagerCheck_UpToDateAndNotFound(t *testing.T) {
 	if err != nil {
 		t.Fatalf("404 Check failed: %v", err)
 	}
-	if st404.Status != StatusUpToDate || st404.UpdateAvailable {
+	if st404.Status != updater.StatusUpToDate || st404.UpdateAvailable {
 		t.Fatalf("expected up-to-date on 404, got %+v", st404)
 	}
 }
@@ -168,7 +170,7 @@ func TestManagerCheck_PrereleasesAndError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Check failed: %v", err)
 	}
-	if st.Status != StatusAvailable || st.LatestVersion != "0.2.0-beta.2" {
+	if st.Status != updater.StatusAvailable || st.LatestVersion != "0.2.0-beta.2" {
 		t.Fatalf("expected 0.2.0-beta.2, got %+v", st)
 	}
 
@@ -182,7 +184,7 @@ func TestManagerCheck_PrereleasesAndError(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error")
 	}
-	if stErr.Status != StatusError || stErr.Error == "" {
+	if stErr.Status != updater.StatusError || stErr.Error == "" {
 		t.Fatalf("expected StatusError with message, got %+v", stErr)
 	}
 }

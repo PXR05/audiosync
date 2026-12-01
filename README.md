@@ -32,3 +32,13 @@ Download the package for your OS from [Releases](https://github.com/PXR05/audios
 2. Plug in your USB player or SD card and add it as a device, or pick a local folder.
 3. Create a sync rule to choose what to copy, how folders are organized, and whether to transcode.
 4. Select **Sync now**-or enable **Auto-sync on device attach** in Settings to sync automatically on plug-in.
+
+## CLI
+
+AudioSync also includes a guided terminal CLI (`audiosync --help`):
+
+- `audiosync add [source|device|rule]` / `audiosync edit [source|device|rule]` - Guided setup and editing
+- `audiosync list [sources|devices|rules]` - View configured items and live device status
+- `audiosync start [--minimized]` - Launch the desktop app (or start in tray)
+- `audiosync config [path|open]` - Print or open `config.json`
+- `audiosync update [--check]` - Check for and install updates

@@ -9,6 +9,7 @@
     "build": "mygo build",
     "generate": "mygo generate",
     "dev:web": "vite",
+    "build:cli": "bun scripts/build-cli.mjs",
     "build:web": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit"
   },

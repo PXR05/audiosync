@@ -4,4 +4,4 @@ package syncer
 
 import "os/exec"
 
-func hideCommandWindow(_ *exec.Cmd) {}
+func HideCommandWindow(_ *exec.Cmd) {}

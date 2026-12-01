@@ -1,9 +1,11 @@
-package config
+package tests
 
 import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"cymatic-sync/internal/config"
 )
 
 func TestStore_AutoCheckUpdatesDefaultsAndPersistence(t *testing.T) {
@@ -14,7 +16,7 @@ func TestStore_AutoCheckUpdatesDefaultsAndPersistence(t *testing.T) {
 		t.Fatalf("write legacy config: %v", err)
 	}
 
-	s, err := OpenStore(dir)
+	s, err := config.OpenStore(dir)
 	if err != nil {
 		t.Fatalf("OpenStore: %v", err)
 	}
@@ -29,7 +31,7 @@ func TestStore_AutoCheckUpdatesDefaultsAndPersistence(t *testing.T) {
 		t.Fatalf("UpdateSettings: %v", err)
 	}
 
-	s2, err := OpenStore(dir)
+	s2, err := config.OpenStore(dir)
 	if err != nil {
 		t.Fatalf("reopen store: %v", err)
 	}

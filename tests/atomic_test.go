@@ -1,4 +1,4 @@
-package syncer
+package tests
 
 import (
 	"bytes"
@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"cymatic-sync/internal/syncer"
 )
 
 type failingReader struct {
@@ -32,7 +34,7 @@ func TestAtomicWriteStreamSuccessAndOverwrite(t *testing.T) {
 	mod := time.Date(2025, 6, 1, 12, 0, 0, 0, time.UTC)
 
 	payload1 := []byte("original-audio-bytes")
-	n, err := AtomicWriteStream(context.Background(), dest, bytes.NewReader(payload1), int64(len(payload1)), mod, nil)
+	n, err := syncer.AtomicWriteStream(context.Background(), dest, bytes.NewReader(payload1), int64(len(payload1)), mod, nil)
 	if err != nil {
 		t.Fatalf("first write failed: %v", err)
 	}
@@ -45,7 +47,7 @@ func TestAtomicWriteStreamSuccessAndOverwrite(t *testing.T) {
 	}
 
 	payload2 := []byte("updated-audio-bytes-longer")
-	_, err = AtomicWriteStream(context.Background(), dest, bytes.NewReader(payload2), int64(len(payload2)), mod, nil)
+	_, err = syncer.AtomicWriteStream(context.Background(), dest, bytes.NewReader(payload2), int64(len(payload2)), mod, nil)
 	if err != nil {
 		t.Fatalf("overwrite failed: %v", err)
 	}
@@ -62,7 +64,7 @@ func TestAtomicWriteStreamFailureLeavesTargetIntactAndNoTemps(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err := AtomicWriteStream(context.Background(), dest, &failingReader{data: []byte("partial")}, 100, time.Time{}, nil)
+	_, err := syncer.AtomicWriteStream(context.Background(), dest, &failingReader{data: []byte("partial")}, 100, time.Time{}, nil)
 	if err == nil {
 		t.Fatal("expected error from failingReader")
 	}
@@ -77,7 +79,7 @@ func TestAtomicWriteStreamFailureLeavesTargetIntactAndNoTemps(t *testing.T) {
 
 	entries, _ := os.ReadDir(dir)
 	for _, e := range entries {
-		if strings.HasSuffix(e.Name(), tempSuffix) {
+		if strings.HasSuffix(e.Name(), syncer.TempSuffix) {
 			t.Fatalf("stale temp file left behind: %s", e.Name())
 		}
 	}
@@ -86,7 +88,7 @@ func TestAtomicWriteStreamFailureLeavesTargetIntactAndNoTemps(t *testing.T) {
 func TestAtomicWriteStreamIgnoresSizeMismatch(t *testing.T) {
 	dir := t.TempDir()
 	dest := filepath.Join(dir, "outdated-size.flac")
-	n, err := AtomicWriteStream(context.Background(), dest, io.NopCloser(strings.NewReader("short")), 999, time.Time{}, nil)
+	n, err := syncer.AtomicWriteStream(context.Background(), dest, io.NopCloser(strings.NewReader("short")), 999, time.Time{}, nil)
 	if err != nil {
 		t.Fatalf("expected size mismatch to be ignored, got error: %v", err)
 	}

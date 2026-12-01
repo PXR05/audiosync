@@ -1,4 +1,4 @@
-package syncer
+package tests
 
 import (
 	"os"
@@ -10,9 +10,10 @@ import (
 	"cymatic-sync/internal/config"
 	"cymatic-sync/internal/devices"
 	"cymatic-sync/internal/sources"
+	"cymatic-sync/internal/syncer"
 )
 
-func waitForJobsDone(t *testing.T, eng *Engine, timeout time.Duration) []SyncJob {
+func waitForJobsDone(t *testing.T, eng *syncer.Engine, timeout time.Duration) []syncer.SyncJob {
 	t.Helper()
 	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
@@ -20,7 +21,7 @@ func waitForJobsDone(t *testing.T, eng *Engine, timeout time.Duration) []SyncJob
 		if len(jobs) > 0 {
 			allDone := true
 			for _, j := range jobs {
-				if j.Status == JobQueued || j.Status == JobListing || j.Status == JobSyncing {
+				if j.Status == syncer.JobQueued || j.Status == syncer.JobListing || j.Status == syncer.JobSyncing {
 					allDone = false
 					break
 				}
@@ -90,7 +91,7 @@ func TestManyToManySharedAndSeparateAndConcurrentDevices(t *testing.T) {
 
 	watcher := devices.NewWatcher(store, time.Hour, nil)
 	watcher.ScanNow(false)
-	eng := NewEngine(store, watcher, nil, nil)
+	eng := syncer.NewEngine(store, watcher, nil, nil)
 
 	started := eng.SyncAllConnected()
 	if len(started) != 2 {
@@ -99,7 +100,7 @@ func TestManyToManySharedAndSeparateAndConcurrentDevices(t *testing.T) {
 
 	jobs := waitForJobsDone(t, eng, 10*time.Second)
 	for _, j := range jobs {
-		if j.Status != JobCompleted {
+		if j.Status != syncer.JobCompleted {
 			t.Fatalf("job %s failed: %s", j.ID, j.Error)
 		}
 	}
@@ -172,13 +173,13 @@ func TestSelectiveFilterAndAlbumTrackNumbering(t *testing.T) {
 
 	watcher := devices.NewWatcher(store, time.Hour, nil)
 	watcher.ScanNow(false)
-	eng := NewEngine(store, watcher, nil, nil)
+	eng := syncer.NewEngine(store, watcher, nil, nil)
 
 	if _, err := eng.SyncDevice(dev.ID); err != nil {
 		t.Fatal(err)
 	}
 	jobs := waitForJobsDone(t, eng, 10*time.Second)
-	if jobs[0].Status != JobCompleted || jobs[0].FilesCopied != 1 {
+	if jobs[0].Status != syncer.JobCompleted || jobs[0].FilesCopied != 1 {
 		t.Fatalf("expected 1 copied file, got status=%s copied=%d err=%s", jobs[0].Status, jobs[0].FilesCopied, jobs[0].Error)
 	}
 
@@ -193,7 +194,7 @@ func TestSelectiveFilterAndAlbumTrackNumbering(t *testing.T) {
 }
 
 func TestAudioConversionAndIncrementalSkip(t *testing.T) {
-	ff := DetectFFmpeg("")
+	ff := syncer.DetectFFmpeg("")
 	if !ff.Available {
 		t.Skip("ffmpeg not installed; skipping conversion test")
 	}
@@ -207,7 +208,7 @@ func TestAudioConversionAndIncrementalSkip(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := exec.Command(ff.Path, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-t", "0.1", wavPath)
-	hideCommandWindow(cmd)
+	syncer.HideCommandWindow(cmd)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("failed to generate test wav: %v (%s)", err, string(out))
 	}
@@ -236,13 +237,13 @@ func TestAudioConversionAndIncrementalSkip(t *testing.T) {
 
 	watcher := devices.NewWatcher(store, time.Hour, nil)
 	watcher.ScanNow(false)
-	eng := NewEngine(store, watcher, nil, nil)
+	eng := syncer.NewEngine(store, watcher, nil, nil)
 
 	if _, err := eng.SyncDevice(dev.ID); err != nil {
 		t.Fatal(err)
 	}
 	jobs := waitForJobsDone(t, eng, 15*time.Second)
-	if jobs[0].Status != JobCompleted || jobs[0].FilesCopied != 1 {
+	if jobs[0].Status != syncer.JobCompleted || jobs[0].FilesCopied != 1 {
 		t.Fatalf("expected 1 converted copy, got status=%s copied=%d err=%s", jobs[0].Status, jobs[0].FilesCopied, jobs[0].Error)
 	}
 
@@ -272,21 +273,21 @@ func TestShouldSkipWithOutdatedSourceSize(t *testing.T) {
 		Size:     999,
 		Checksum: "track-1:999",
 	}
-	entry := SyncedFileEntry{
+	entry := syncer.SyncedFileEntry{
 		SourceFileID: "track-1",
 		Size:         5,
 		SourceSize:   999,
 		Checksum:     "track-1:999",
 	}
 
-	if !shouldSkip(dest, rf, entry, "") {
+	if !syncer.ShouldSkip(dest, rf, entry, "") {
 		t.Fatal("expected unchanged file with outdated source size to be skipped")
 	}
 
 	if err := os.WriteFile(dest, []byte("no"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if shouldSkip(dest, rf, entry, "") {
+	if syncer.ShouldSkip(dest, rf, entry, "") {
 		t.Fatal("expected modified local file not to be skipped")
 	}
 
@@ -295,13 +296,13 @@ func TestShouldSkipWithOutdatedSourceSize(t *testing.T) {
 	}
 	rfChangedChecksum := rf
 	rfChangedChecksum.Checksum = "track-1:1000"
-	if shouldSkip(dest, rfChangedChecksum, entry, "") {
+	if syncer.ShouldSkip(dest, rfChangedChecksum, entry, "") {
 		t.Fatal("expected changed checksum not to be skipped")
 	}
 
 	rfChangedSize := rf
 	rfChangedSize.Size = 1000
-	if shouldSkip(dest, rfChangedSize, entry, "") {
+	if syncer.ShouldSkip(dest, rfChangedSize, entry, "") {
 		t.Fatal("expected changed remote size not to be skipped")
 	}
 }

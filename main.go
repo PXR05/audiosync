@@ -4,10 +4,12 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
 	"sync"
 	"time"
 
 	"cymatic-sync/internal/app"
+	"cymatic-sync/internal/cli"
 	"cymatic-sync/internal/config"
 	"cymatic-sync/internal/devices"
 	"cymatic-sync/internal/syncer"
@@ -23,6 +25,12 @@ var (
 )
 
 func main() {
+	if cli.ShouldRunCLI(os.Args[1:]) {
+		cli.AttachConsoleIfNeeded()
+		os.Exit(cli.Run(os.Args[1:]))
+	}
+	forceMinimized := cli.HasStartMinimizedFlag(os.Args[1:])
+
 	if !mygo.App.RequestSingleInstanceLock() {
 		return
 	}
@@ -128,7 +136,10 @@ func main() {
 	svc := app.NewSyncService(store, watcher, engine, upd, getWin)
 	mygo.Bind(svc)
 
-	mygo.App.OnSecondInstance(func(_ []string, _ string) {
+	mygo.App.OnSecondInstance(func(args []string, _ string) {
+		if cli.HasStartMinimizedFlag(args) {
+			return
+		}
 		showMainWin()
 	})
 
@@ -146,7 +157,7 @@ func main() {
 		_ = mygo.App.SetOpenAtLogin(settings.OpenAtLogin)
 		mygo.Updater.SetPrereleases(settings.IncludePrereleases)
 
-		startHidden := settings.StartMinimized || mygo.App.WasOpenedAtLogin()
+		startHidden := forceMinimized || settings.StartMinimized || mygo.App.WasOpenedAtLogin()
 		win := mygo.NewWindow(mygo.WindowOptions{
 			Title:           "AudioSync",
 			Width:           1120,

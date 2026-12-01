@@ -20,8 +20,12 @@ const (
 	RepoName        = "audiosync"
 	GitHubURL       = "https://github.com/PXR05/audiosync"
 	ReleasesURL     = "https://github.com/PXR05/audiosync/releases"
-	FallbackVersion = "0.1.0"
+	FallbackVersion = "0.2.4"
 )
+
+// BuildVersion can be injected at link time for standalone CLI builds via:
+// -ldflags "-X cymatic-sync/internal/updater.BuildVersion=..."
+var BuildVersion string
 
 type Status string
 
@@ -62,6 +66,9 @@ type ReleaseAsset struct {
 
 func CurrentVersion() string {
 	if v := NormalizeVersion(mygo.App.Version()); v != "" {
+		return v
+	}
+	if v := NormalizeVersion(BuildVersion); v != "" {
 		return v
 	}
 	return FallbackVersion
@@ -139,23 +146,58 @@ type Manager struct {
 	relaunchFn       func()
 }
 
+// ManagerOptions configures an update Manager, primarily for testing.
+type ManagerOptions struct {
+	OnChange         func(UpdateState)
+	APIBaseURL       string
+	CurrentVersionFn func() string
+	GOOS             string
+	GOARCH           string
+	NativeEnabledFn  func() bool
+}
+
 func NewManager(onChange func(UpdateState)) *Manager {
-	cur := CurrentVersion()
+	return NewManagerWithOptions(ManagerOptions{OnChange: onChange})
+}
+
+func NewManagerWithOptions(opts ManagerOptions) *Manager {
+	curFn := opts.CurrentVersionFn
+	if curFn == nil {
+		curFn = CurrentVersion
+	}
+	apiBase := opts.APIBaseURL
+	if apiBase == "" {
+		apiBase = "https://api.github.com"
+	}
+	goos := opts.GOOS
+	if goos == "" {
+		goos = runtime.GOOS
+	}
+	goarch := opts.GOARCH
+	if goarch == "" {
+		goarch = runtime.GOARCH
+	}
+	nativeEnabledFn := opts.NativeEnabledFn
+	if nativeEnabledFn == nil {
+		nativeEnabledFn = mygo.Updater.Enabled
+	}
+
+	cur := curFn()
 	return &Manager{
 		state: UpdateState{
 			CurrentVersion: cur,
 			Status:         StatusIdle,
-			CanAutoInstall: mygo.Updater.Enabled(),
+			CanAutoInstall: nativeEnabledFn(),
 			RepoURL:        GitHubURL,
 			ReleasesURL:    ReleasesURL,
 		},
-		onChange:         onChange,
+		onChange:         opts.OnChange,
 		client:           &http.Client{Timeout: 15 * time.Second},
-		apiBaseURL:       "https://api.github.com",
-		currentVersionFn: CurrentVersion,
-		goos:             runtime.GOOS,
-		goarch:           runtime.GOARCH,
-		nativeEnabledFn:  mygo.Updater.Enabled,
+		apiBaseURL:       apiBase,
+		currentVersionFn: curFn,
+		goos:             goos,
+		goarch:           goarch,
+		nativeEnabledFn:  nativeEnabledFn,
 		nativeCheckFn:    mygo.Updater.Check,
 		relaunchFn:       func() { mygo.App.Relaunch() },
 	}

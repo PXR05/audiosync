@@ -8,7 +8,7 @@ const DEFAULT_RELEASES_URL = "https://github.com/PXR05/audiosync/releases";
 
 function defaultUpdateState(): UpdateState {
   return {
-    currentVersion: "0.1.0",
+    currentVersion: "0.2.4",
     status: "idle",
     updateAvailable: false,
     canAutoInstall: false,
@@ -37,24 +37,24 @@ function updatePill(u: UpdateState): { label: string; cls: string } {
 }
 
 function updateStatusText(u: UpdateState): string {
-  const checked = u.checkedAt ? ` · Last checked ${fmtRelative(u.checkedAt)}` : "";
+  const checked = u.checkedAt ? `Last checked ${fmtRelative(u.checkedAt)}` : "";
   switch (u.status) {
     case "checking":
-      return "Checking GitHub Releases for a newer version...";
+      return "Checking GitHub Releases...";
     case "available":
       return u.canAutoInstall
-        ? `AudioSync v${esc(u.latestVersion || "")} is ready to download and install.`
-        : `AudioSync v${esc(u.latestVersion || "")} is available on GitHub Releases.`;
+        ? `v${esc(u.latestVersion || "")} ready to install`
+        : `v${esc(u.latestVersion || "")} available on GitHub`;
     case "downloading":
-      return `Downloading AudioSync v${esc(u.latestVersion || "")}...`;
+      return `Downloading v${esc(u.latestVersion || "")}...`;
     case "ready":
-      return `AudioSync v${esc(u.latestVersion || "")} is installed. Restart to finish updating.`;
+      return "Restart to finish updating.";
     case "up-to-date":
-      return `You are running the latest version${checked}.`;
+      return checked;
     case "error":
-      return `Could not check for updates${checked}.`;
+      return checked || "Could not check for updates.";
     default:
-      return "Check GitHub Releases for newer versions.";
+      return "";
   }
 }
 
@@ -130,6 +130,8 @@ export function renderUpdateStatusBlock(update?: UpdateState): string {
     extraHtml = `<div class="test-banner err" role="alert" style="margin-top:8px">${esc(u.error)}</div>`;
   }
 
+  const statusLine = updateStatusText(u);
+
   return `
     <div class="version-meta-row">
       <div class="switch-label">
@@ -138,7 +140,7 @@ export function renderUpdateStatusBlock(update?: UpdateState): string {
           <span class="pill accent mono">v${current}</span>
           <span class="${pill.cls}">${pill.label}</span>
         </div>
-        <span class="switch-desc" aria-live="polite">${updateStatusText(u)}</span>
+        ${statusLine ? `<span class="switch-desc" aria-live="polite">${statusLine}</span>` : ""}
       </div>
       ${actionsHtml}
     </div>
@@ -174,70 +176,59 @@ export function renderSettings(state: AppState): string {
     <div class="subview-body">
       <form id="settings-form" class="settings-layout">
         <div class="settings-grid">
-          <div class="settings-cell">
-            <div class="section-label">Startup &amp; tray</div>
+          <section class="settings-cell">
+            <h2 class="section-label">General</h2>
             <div>
               ${renderSwitchRow({
                 name: "openAtLogin",
                 title: "Launch at login",
-                desc: "Start AudioSync automatically when you sign in.",
                 checked: st.openAtLogin,
               })}
               ${renderSwitchRow({
                 name: "startMinimized",
                 title: "Start minimized to tray",
-                desc: "Keep the window hidden on launch.",
                 checked: st.startMinimized,
               })}
               ${renderSwitchRow({
                 name: "minimizeToTray",
                 title: "Minimize to tray on close",
-                desc: "Closing the window keeps AudioSync running in the tray.",
                 checked: st.minimizeToTray,
               })}
             </div>
-          </div>
+          </section>
 
-          <div class="settings-cell">
-            <div class="section-label">Sync &amp; performance</div>
+          <section class="settings-cell">
+            <h2 class="section-label">Sync</h2>
             <div>
               ${renderSwitchRow({
                 name: "autoSyncOnAttach",
                 title: "Auto-sync on device attach",
-                desc: "Sync automatically when a registered drive is plugged in.",
                 checked: st.autoSyncOnAttach,
               })}
               ${renderSwitchRow({
                 name: "notifications",
                 title: "Desktop notifications",
-                desc: "Notify when background syncs finish or fail.",
                 checked: st.notifications,
               })}
               <div class="switch-row" style="cursor:default">
-                <div class="switch-label">
-                  <span class="switch-title">Attach delay (seconds)</span>
-                  <span class="switch-desc">Wait briefly after plug-in before syncing.</span>
+                <label class="switch-title" for="settings-debounce">Attach delay</label>
+                <div class="settings-num-wrap">
+                  <input id="settings-debounce" type="number" name="autoSyncDebounceSec" min="0" max="30" value="${st.autoSyncDebounceSec}" style="width:76px" />
+                  <span class="settings-unit">s</span>
                 </div>
-                <input type="number" name="autoSyncDebounceSec" min="0" max="30" value="${st.autoSyncDebounceSec}" style="width:84px" />
               </div>
               <div class="switch-row" style="cursor:default">
-                <div class="switch-label">
-                  <span class="switch-title">Concurrent streams</span>
-                  <span class="switch-desc">Parallel file transfers per device (1–16).</span>
-                </div>
-                <input type="number" name="concurrency" min="1" max="16" value="${st.concurrency}" style="width:84px" />
+                <label class="switch-title" for="settings-concurrency">Concurrent transfers</label>
+                <input id="settings-concurrency" type="number" name="concurrency" min="1" max="16" value="${st.concurrency}" style="width:76px" />
               </div>
             </div>
-          </div>
+          </section>
 
-          <div class="settings-cell full">
-            <div class="section-label">Appearance &amp; formats</div>
+          <section class="settings-cell full">
+            <h2 class="section-label">Appearance &amp; formats</h2>
             <div>
               <div class="switch-row" style="cursor:default">
-                <div class="switch-label">
-                  <span class="switch-title">Theme</span>
-                  <span class="switch-desc">Match system or pick light / dark.</span>
-                </div>
+                <span class="switch-title">Theme</span>
                 <div class="segmented" role="group" aria-label="Theme">
                   <button type="button" data-theme-choice="system" class="${st.theme === "system" ? "active" : ""}">System (${sysDark ? "Dark" : "Light"})</button>
                   <button type="button" data-theme-choice="light" class="${st.theme === "light" ? "active" : ""}">Light</button>
@@ -246,10 +237,7 @@ export function renderSettings(state: AppState): string {
                 <input type="hidden" name="theme" value="${esc(st.theme)}" />
               </div>
               <div class="switch-row" style="cursor:default">
-                <div class="switch-label">
-                  <span class="switch-title">Text size</span>
-                  <span class="switch-desc">Scale interface text across the app.</span>
-                </div>
+                <span class="switch-title">Text size</span>
                 <div class="segmented" role="group" aria-label="Text size">
                   <button type="button" data-font-choice="small" class="${fontSize === "small" ? "active" : ""}">Small</button>
                   <button type="button" data-font-choice="medium" class="${fontSize === "medium" ? "active" : ""}">Default</button>
@@ -258,47 +246,39 @@ export function renderSettings(state: AppState): string {
                 </div>
                 <input type="hidden" name="fontSize" value="${esc(fontSize)}" />
               </div>
+              <div class="settings-field-row">
+                <label class="switch-title" for="audio-exts">Audio extensions</label>
+                <input id="audio-exts" type="text" name="audioExtensions" value="${esc(st.audioExtensions.join(", "))}" required spellcheck="false" />
+              </div>
             </div>
-            <div class="field" style="margin-top:4px">
-              <label for="audio-exts">Audio extensions</label>
-              <input id="audio-exts" type="text" name="audioExtensions" value="${esc(st.audioExtensions.join(", "))}" required />
-            </div>
-          </div>
+          </section>
 
-          <div class="settings-cell full">
-            <h2 class="section-label">Version &amp; updates</h2>
+          <section class="settings-cell full">
+            <h2 class="section-label">Updates</h2>
             <div id="update-status-block">
               ${renderUpdateStatusBlock(upd)}
             </div>
             <div>
               ${renderSwitchRow({
                 name: "autoCheckUpdates",
-                title: "Check for updates automatically",
-                desc: "Check GitHub Releases shortly after AudioSync starts.",
+                title: "Auto-check for updates",
                 checked: st.autoCheckUpdates,
               })}
               ${renderSwitchRow({
                 name: "includePrereleases",
                 title: "Include pre-releases",
-                desc: "Offer beta and release candidate builds when checking for updates.",
                 checked: st.includePrereleases,
               })}
             </div>
             <div class="version-links">
-              <div class="switch-label">
-                <span class="switch-title">Project links</span>
-                <span class="switch-desc">Source code, issue tracker, and release downloads on GitHub.</span>
-              </div>
-              <div class="row-actions">
-                <a class="btn-sm btn-link" href="${esc(repoUrl)}" target="_blank" rel="noopener noreferrer" data-open-url="${esc(repoUrl)}">
-                  ${icons.github(15)}<span>GitHub</span>${icons.externalLink(14)}
-                </a>
-                <a class="btn-sm btn-link" href="${esc(releasesUrl)}" target="_blank" rel="noopener noreferrer" data-open-url="${esc(releasesUrl)}">
-                  ${icons.tag(15)}<span>Releases</span>${icons.externalLink(14)}
-                </a>
-              </div>
+              <a class="btn-sm btn-link" href="${esc(repoUrl)}" target="_blank" rel="noopener noreferrer" data-open-url="${esc(repoUrl)}">
+                ${icons.github(15)}<span>GitHub</span>${icons.externalLink(14)}
+              </a>
+              <a class="btn-sm btn-link" href="${esc(releasesUrl)}" target="_blank" rel="noopener noreferrer" data-open-url="${esc(releasesUrl)}">
+                ${icons.tag(15)}<span>Releases</span>${icons.externalLink(14)}
+              </a>
             </div>
-          </div>
+          </section>
         </div>
       </form>
     </div>

@@ -402,7 +402,7 @@ func (e *Engine) runJob(
 			if planned.convert {
 				convSpec = ConvertSpec(lm.mapping)
 			}
-			if shouldSkip(destPath, rf, tracked[relDevice], convSpec) {
+			if ShouldSkip(destPath, rf, tracked[relDevice], convSpec) {
 				skippedInitial++
 
 				manifest.SetEntry(lm.mapping.ID, relDevice, SyncedFileEntry{
@@ -801,7 +801,7 @@ func (e *Engine) PreviewMapping(ctx context.Context, mappingID string) (PreviewR
 		if planned.convert {
 			convSpec = ConvertSpec(m)
 		}
-		if shouldSkip(destPath, rf, tracked[relDevice], convSpec) {
+		if ShouldSkip(destPath, rf, tracked[relDevice], convSpec) {
 			res.SkipCount++
 			continue
 		}
@@ -836,7 +836,7 @@ func (e *Engine) PreviewMapping(ctx context.Context, mappingID string) (PreviewR
 	return res, nil
 }
 
-func shouldSkip(destPath string, rf sources.RemoteFile, entry SyncedFileEntry, convSpec string) bool {
+func ShouldSkip(destPath string, rf sources.RemoteFile, entry SyncedFileEntry, convSpec string) bool {
 	info, err := os.Stat(destPath)
 	if err != nil || info.IsDir() {
 		return false

@@ -61,13 +61,20 @@
   --danger-soft-dark: rgba(224, 82, 82, 0.15);
 
   color-scheme: light dark;
+  --surface-sheen-angle: 0deg;
+
+  @media (prefers-color-scheme: dark) {
+    --surface-sheen-angle: 180deg;
+  }
 
   &:has(> head > meta[name="color-scheme"][content="dark"]) {
     color-scheme: dark;
+    --surface-sheen-angle: 180deg;
   }
 
   &:has(> head > meta[name="color-scheme"][content="light"]) {
     color-scheme: light;
+    --surface-sheen-angle: 0deg;
   }
 
   --bg: light-dark(var(--bg-light), var(--bg-dark));
@@ -81,7 +88,7 @@
   --border-strong: light-dark(var(--border-strong-light), var(--border-strong-dark));
   --nav-rule: light-dark(var(--nav-rule-light), var(--nav-rule-dark));
   --dot: light-dark(var(--dot-light), var(--dot-dark));
-  --surface-sheen: light-dark(transparent, rgba(255, 255, 255, 0.035));
+  --surface-sheen: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.035));
   --primary-bg: light-dark(var(--primary-bg-light), var(--primary-bg-dark));
   --primary-fg: light-dark(var(--primary-fg-light), var(--primary-fg-dark));
   --accent: light-dark(var(--accent-light), var(--accent-dark));

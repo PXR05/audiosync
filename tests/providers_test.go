@@ -1,4 +1,4 @@
-package sources
+package tests
 
 import (
 	"context"
@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"cymatic-sync/internal/config"
+	"cymatic-sync/internal/sources"
 )
 
 func TestAudioStreamProvider(t *testing.T) {
@@ -54,7 +55,7 @@ func TestAudioStreamProvider(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	prov := NewAudioStreamProvider(config.AudioStreamConfig{
+	prov := sources.NewAudioStreamProvider(config.AudioStreamConfig{
 		BaseURL:  srv.URL,
 		Username: "admin",
 		Password: "secret",
@@ -124,7 +125,7 @@ func TestSubsonicProvider(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	prov := NewSubsonicProvider(config.SubsonicConfig{BaseURL: srv.URL, Username: "demo", Password: "pw"})
+	prov := sources.NewSubsonicProvider(config.SubsonicConfig{BaseURL: srv.URL, Username: "demo", Password: "pw"})
 	ctx := context.Background()
 
 	info, err := prov.TestConnection(ctx)
@@ -177,7 +178,7 @@ func TestJellyfinProvider(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	prov := NewJellyfinProvider(config.JellyfinConfig{BaseURL: srv.URL, APIKey: "tok"})
+	prov := sources.NewJellyfinProvider(config.JellyfinConfig{BaseURL: srv.URL, APIKey: "tok"})
 	ctx := context.Background()
 	info, err := prov.TestConnection(ctx)
 	if err != nil || !info.OK || info.TrackCount != 1 {
@@ -203,7 +204,7 @@ func TestLocalProviderFiltersNonAudio(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(dir, "a.flac"), []byte("x"), 0o644)
 	_ = os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("y"), 0o644)
 
-	prov := NewLocalProvider(config.LocalConfig{Path: dir, Recursive: true, AudioOnly: true}, config.DefaultAudioExtensions())
+	prov := sources.NewLocalProvider(config.LocalConfig{Path: dir, Recursive: true, AudioOnly: true}, config.DefaultAudioExtensions())
 	files, err := prov.ListFiles(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -214,7 +215,7 @@ func TestLocalProviderFiltersNonAudio(t *testing.T) {
 }
 
 func TestNumberedTrackFormattingAndLayouts(t *testing.T) {
-	rf := RemoteFile{
+	rf := sources.RemoteFile{
 		ID:            "t1",
 		Filename:      "raw.flac",
 		Title:         "See you",
@@ -226,29 +227,29 @@ func TestNumberedTrackFormattingAndLayouts(t *testing.T) {
 		Format:        "flac",
 	}
 
-	gotAlbum := BuildRelPathWithIndex(rf, config.StructureAlbumTrack, 1)
+	gotAlbum := sources.BuildRelPathWithIndex(rf, config.StructureAlbumTrack, 1)
 	if gotAlbum != "Beyond/007.  higma - See you.flac" {
 		t.Fatalf("unexpected album-track path: %q", gotAlbum)
 	}
 
-	gotPlaylist := BuildRelPathWithIndex(rf, config.StructurePlaylistTrack, 1)
+	gotPlaylist := sources.BuildRelPathWithIndex(rf, config.StructurePlaylistTrack, 1)
 	if gotPlaylist != "Night Drive/003.  higma - See you.flac" {
 		t.Fatalf("unexpected playlist-track path: %q", gotPlaylist)
 	}
 
-	gotArtistAlbum := BuildRelPathWithIndex(rf, config.StructureArtistAlbum, 1)
+	gotArtistAlbum := sources.BuildRelPathWithIndex(rf, config.StructureArtistAlbum, 1)
 	if gotArtistAlbum != "higma/Beyond/007.  higma - See you.flac" {
 		t.Fatalf("unexpected artist-album path: %q", gotArtistAlbum)
 	}
 
-	gotFlat := BuildRelPathWithIndex(rf, config.StructureFlat, 12)
+	gotFlat := sources.BuildRelPathWithIndex(rf, config.StructureFlat, 12)
 	if gotFlat != "012.  higma - See you.flac" {
 		t.Fatalf("unexpected flat path: %q", gotFlat)
 	}
 }
 
 func TestInferMetadataFromPath(t *testing.T) {
-	artist, album, title, num := InferMetadataFromPath("Kenshi/STRAY SHEEP/02 - Lemon.flac")
+	artist, album, title, num := sources.InferMetadataFromPath("Kenshi/STRAY SHEEP/02 - Lemon.flac")
 	if artist != "Kenshi" || album != "STRAY SHEEP" || title != "Lemon" || num != 2 {
 		t.Fatalf("unexpected inferred metadata: artist=%q album=%q title=%q num=%d", artist, album, title, num)
 	}

@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-const tempSuffix = ".syncpixel.tmp"
+const TempSuffix = ".syncpixel.tmp"
 
 var copyBufPool = sync.Pool{
 	New: func() any {
@@ -33,7 +33,7 @@ func AtomicWriteStream(
 		return 0, err
 	}
 	base := filepath.Base(destPath)
-	tmp, err := os.CreateTemp(dir, "."+base+".*"+tempSuffix)
+	tmp, err := os.CreateTemp(dir, "."+base+".*"+TempSuffix)
 	if err != nil {
 		return 0, err
 	}
@@ -104,7 +104,7 @@ func SweepStaleTempFiles(rootDir string) {
 		if err != nil || d == nil {
 			return nil
 		}
-		if !d.IsDir() && (strings.HasSuffix(d.Name(), tempSuffix) || strings.Contains(d.Name(), ".syncpixel.")) {
+		if !d.IsDir() && (strings.HasSuffix(d.Name(), TempSuffix) || strings.Contains(d.Name(), ".syncpixel.")) {
 			_ = os.Remove(p)
 		}
 		return nil

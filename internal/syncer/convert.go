@@ -37,7 +37,7 @@ func DetectFFmpeg(customPath string) FFmpegStatus {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, "-version")
-	hideCommandWindow(cmd)
+	HideCommandWindow(cmd)
 	out, err := cmd.Output()
 	if err != nil {
 		return FFmpegStatus{Available: false, Path: bin}
@@ -175,7 +175,7 @@ func AtomicConvertFile(
 
 		var stderr bytes.Buffer
 		cmd := exec.CommandContext(ctx, bin, args...)
-		hideCommandWindow(cmd)
+		HideCommandWindow(cmd)
 		cmd.Stderr = &stderr
 		if err := cmd.Run(); err != nil {
 			msg := strings.TrimSpace(stderr.String())

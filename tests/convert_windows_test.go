@@ -1,20 +1,21 @@
 //go:build windows
 
-package syncer
+package tests
 
 import (
 	"os/exec"
 	"syscall"
 	"testing"
 
+	"cymatic-sync/internal/syncer"
 	"golang.org/x/sys/windows"
 )
 
 func TestHideCommandWindow(t *testing.T) {
-	hideCommandWindow(nil)
+	syncer.HideCommandWindow(nil)
 
 	cmd := exec.Command("ffmpeg", "-version")
-	hideCommandWindow(cmd)
+	syncer.HideCommandWindow(cmd)
 
 	if cmd.SysProcAttr == nil {
 		t.Fatal("expected SysProcAttr to be initialized")
@@ -29,7 +30,7 @@ func TestHideCommandWindow(t *testing.T) {
 	const existingFlag = windows.CREATE_NEW_PROCESS_GROUP
 	cmdWithFlags := exec.Command("ffmpeg", "-version")
 	cmdWithFlags.SysProcAttr = &syscall.SysProcAttr{CreationFlags: existingFlag}
-	hideCommandWindow(cmdWithFlags)
+	syncer.HideCommandWindow(cmdWithFlags)
 
 	if !cmdWithFlags.SysProcAttr.HideWindow {
 		t.Fatal("expected HideWindow to be true when SysProcAttr already exists")
