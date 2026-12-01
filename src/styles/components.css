@@ -41,8 +41,6 @@
   font-size: 0.84rem;
 }
 
-/* ---- Full-screen sharp grid workspace (OpenCode-inspired) ---- */
-
 .workspace-shell {
   flex: 1;
   min-height: 0;
@@ -478,8 +476,6 @@ h2.section-label {
   padding-top: 12px;
   border-top: 1px solid var(--border);
 }
-
-/* ---- Shared cards and rows (sharp edges) ---- */
 
 .card,
 .tile-card,

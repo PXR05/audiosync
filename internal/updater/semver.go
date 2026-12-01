@@ -5,7 +5,6 @@ import (
 	"strings"
 )
 
-// NormalizeVersion trims whitespace and strips an optional leading v/V prefix.
 func NormalizeVersion(v string) string {
 	v = strings.TrimSpace(v)
 	v = strings.TrimPrefix(v, "v")
@@ -47,7 +46,6 @@ func parseSemver(raw string) semver {
 	return sv
 }
 
-// CompareVersions compares two SemVer 2.0.0 version strings, returning -1, 0, or 1.
 func CompareVersions(a, b string) int {
 	sa := parseSemver(a)
 	sb := parseSemver(b)
@@ -96,7 +94,6 @@ func CompareVersions(a, b string) int {
 			}
 			return 1
 		case errA == nil:
-			// Numeric identifiers always have lower precedence than non-numeric.
 			return -1
 		case errB == nil:
 			return 1

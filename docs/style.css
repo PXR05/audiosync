@@ -34,7 +34,6 @@
   --live-light: #3b5cf6;
   --live-dark: #6b8fff;
 
-  /* Fallback for browsers without light-dark() */
   --bg: var(--bg-light);
   --fg: var(--fg-light);
   --muted: var(--muted-light);
@@ -165,8 +164,6 @@ img {
   padding: 0 24px;
 }
 
-/* ---- Bands ---- */
-
 .band-primary {
   background: var(--bg);
   color: var(--fg);
@@ -176,8 +173,6 @@ img {
   background: var(--inv-bg);
   color: var(--inv-fg);
 }
-
-/* ---- Topbar ---- */
 
 .topbar {
   display: flex;
@@ -229,8 +224,6 @@ img {
   color: var(--fg);
 }
 
-/* ---- Asymmetric Hero ---- */
-
 .hero-band {
   padding-bottom: 72px;
 }
@@ -266,8 +259,6 @@ img {
   color: var(--muted);
   max-width: 40ch;
 }
-
-/* ---- Split Download + Popover ---- */
 
 .btn {
   display: inline-flex;
@@ -464,8 +455,6 @@ img {
   text-decoration: underline;
 }
 
-/* ---- Screenshot Frame ---- */
-
 .preview-frame {
   width: 100%;
   border-radius: 14px;
@@ -479,8 +468,6 @@ img {
   aspect-ratio: 1120 / 760;
   object-fit: cover;
 }
-
-/* ---- Inverted Bento Band ---- */
 
 .bento-band {
   padding: 80px 0 88px;
@@ -588,8 +575,6 @@ img {
   color: var(--inv-bg);
 }
 
-/* ---- Footer ---- */
-
 .footer-band {
   padding: 28px 0;
 }
@@ -632,8 +617,6 @@ img {
 .footer-links a:hover {
   color: var(--fg);
 }
-
-/* ---- Responsive ---- */
 
 @media (max-width: 820px) {
   .hero-split {

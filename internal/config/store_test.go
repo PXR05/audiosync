@@ -10,7 +10,6 @@ func TestStore_AutoCheckUpdatesDefaultsAndPersistence(t *testing.T) {
 	dir := t.TempDir()
 	cfgPath := filepath.Join(dir, "config.json")
 
-	// Legacy config without autoCheckUpdates should default to true.
 	if err := os.WriteFile(cfgPath, []byte(`{"version":1,"settings":{"theme":"dark"}}`), 0o644); err != nil {
 		t.Fatalf("write legacy config: %v", err)
 	}
@@ -23,7 +22,6 @@ func TestStore_AutoCheckUpdatesDefaultsAndPersistence(t *testing.T) {
 		t.Fatal("expected AutoCheckUpdates to default to true for legacy config")
 	}
 
-	// Explicit false must be preserved across reload.
 	st := s.Settings()
 	st.AutoCheckUpdates = false
 	st.IncludePrereleases = true

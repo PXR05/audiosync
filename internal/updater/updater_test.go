@@ -36,6 +36,8 @@ func TestSelectAsset(t *testing.T) {
 		{Name: "audiosync-0.2.0-setup-amd64.exe", DownloadURL: "https://example.com/win-amd64.exe"},
 		{Name: "audiosync-0.2.0-setup-arm64.exe", DownloadURL: "https://example.com/win-arm64.exe"},
 		{Name: "audiosync-0.2.0-darwin-universal.dmg", DownloadURL: "https://example.com/mac.dmg"},
+		{Name: "audiosync-0.2.0-windows-arm64.tar.gz", DownloadURL: "https://example.com/win-arm64.tar.gz"},
+		{Name: "audiosync-0.2.0-darwin-universal.tar.gz", DownloadURL: "https://example.com/mac.tar.gz"},
 		{Name: "audiosync-0.2.0-linux-amd64.deb", DownloadURL: "https://example.com/linux-amd64.deb"},
 		{Name: "audiosync-0.2.0-linux-arm64.tar.gz", DownloadURL: "https://example.com/linux-arm64.tar.gz"},
 	}

@@ -60,7 +60,6 @@ type ReleaseAsset struct {
 	DownloadURL string
 }
 
-// CurrentVersion returns the running app version without a leading v prefix.
 func CurrentVersion() string {
 	if v := NormalizeVersion(mygo.App.Version()); v != "" {
 		return v
@@ -68,7 +67,6 @@ func CurrentVersion() string {
 	return FallbackVersion
 }
 
-// SelectAsset picks the best release asset for the target OS and architecture.
 func SelectAsset(assets []ReleaseAsset, goos, goarch string) (ReleaseAsset, bool) {
 	if len(assets) == 0 {
 		return ReleaseAsset{}, false
@@ -102,9 +100,9 @@ func SelectAsset(assets []ReleaseAsset, goos, goarch string) (ReleaseAsset, bool
 	case "linux":
 		return match(
 			func(n string) bool { return strings.Contains(n, arch) && strings.HasSuffix(n, ".deb") },
-			func(n string) bool { return strings.Contains(n, arch) && strings.HasSuffix(n, ".tar.gz") },
+			func(n string) bool { return strings.Contains(n, "linux") && strings.Contains(n, arch) && strings.HasSuffix(n, ".tar.gz") },
 			func(n string) bool { return strings.Contains(n, arch) && strings.HasSuffix(n, ".rpm") },
-			func(n string) bool { return strings.HasSuffix(n, ".tar.gz") },
+			func(n string) bool { return strings.Contains(n, "linux") && strings.HasSuffix(n, ".tar.gz") },
 			func(n string) bool { return strings.HasSuffix(n, ".deb") },
 		)
 	default:
@@ -126,7 +124,6 @@ type githubRelease struct {
 	} `json:"assets"`
 }
 
-// Manager coordinates update checks, downloads, and relaunches.
 type Manager struct {
 	mu               sync.Mutex
 	state            UpdateState

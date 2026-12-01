@@ -31,11 +31,24 @@ jobs:
             targets: windows/amd64,windows/arm64
             assets: |
               build/windows-amd64/*-setup-*-amd64.exe
+              build/windows-amd64/install.ps1
               build/windows-arm64/*-setup-*-arm64.exe
+            update_assets: |
+              build/windows-amd64/*-windows-amd64.tar.gz
+              build/windows-amd64/update-windows-amd64.json
+              build/windows-arm64/*-windows-arm64.tar.gz
+              build/windows-arm64/update-windows-arm64.json
+            optional_assets: |
+              build/windows-amd64/*.delta
+              build/windows-arm64/*.delta
           - os: macOS
             runner: macos-15
             targets: darwin/universal
             assets: build/darwin-universal/*.dmg
+            update_assets: |
+              build/darwin-universal/*-darwin-universal.tar.gz
+              build/darwin-universal/update-darwin-universal.json
+            optional_assets: build/darwin-universal/*.delta
           - os: Linux
             runner: ubuntu-24.04
             targets: linux/amd64,linux/arm64
@@ -47,6 +60,12 @@ jobs:
               build/linux-arm64/*.deb
               build/linux-arm64/*.rpm
               build/linux-arm64/*.tar.gz
+            update_assets: |
+              build/linux-amd64/update-linux-amd64.json
+              build/linux-arm64/update-linux-arm64.json
+            optional_assets: |
+              build/linux-amd64/*.delta
+              build/linux-arm64/*.delta
 
     steps:
       - uses: actions/checkout@v6
@@ -76,30 +95,54 @@ jobs:
             exit 1
           fi
 
+      - name: Check updater signing key
+        if: env.RELEASE_TAG != ''
+        env:
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+        shell: bash
+        run: |
+          if [[ -z "$MYGO_UPDATER_PRIVATE_KEY" ]]; then
+            echo "::error::MYGO_UPDATER_PRIVATE_KEY secret is required for tagged releases so signed update manifests are published."
+            exit 1
+          fi
+
       - name: Build desktop packages
         env:
           TARGETS: ${{ matrix.targets }}
           CGO_ENABLED: "0"
+          GH_TOKEN: ${{ github.token }}
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
         shell: bash
         run: bun run build -platform "$TARGETS"
 
       - name: Check expected packages
         env:
           ASSET_PATHS: ${{ matrix.assets }}
+          UPDATE_ASSET_PATHS: ${{ matrix.update_assets }}
+          HAS_SIGNING_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY != '' }}
         shell: bash
         run: |
-          while IFS= read -r pattern; do
-            [[ -z "$pattern" ]] && continue
-            if ! compgen -G "$pattern" > /dev/null; then
-              echo "::error::Build did not produce a package matching $pattern"
-              exit 1
-            fi
-          done <<< "$ASSET_PATHS"
+          check_patterns() {
+            while IFS= read -r pattern; do
+              [[ -z "$pattern" ]] && continue
+              if ! compgen -G "$pattern" > /dev/null; then
+                echo "::error::Build did not produce a package matching $pattern"
+                exit 1
+              fi
+            done <<< "$1"
+          }
+          check_patterns "$ASSET_PATHS"
+          if [[ "$HAS_SIGNING_KEY" == "true" ]]; then
+            check_patterns "$UPDATE_ASSET_PATHS"
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
           name: AudioSync-${{ matrix.os }}
-          path: ${{ matrix.assets }}
+          path: |
+            ${{ matrix.assets }}
+            ${{ matrix.update_assets }}
+            ${{ matrix.optional_assets }}
           if-no-files-found: error
 
   release:
@@ -123,7 +166,6 @@ jobs:
         run: |
           shopt -s nullglob
           mkdir release
-          # The artifact service preserves per-architecture paths within each OS artifact.
           mapfile -d '' packages < <(find release-assets -type f -print0)
           if (( ${#packages[@]} == 0 )); then
             echo "::error::No release packages were downloaded."
@@ -131,7 +173,6 @@ jobs:
           fi
           for package in "${packages[@]}"; do
             name=${package##*/}
-            # Keep prerelease package names stable when GitHub stores them.
             cp -- "$package" "release/${name//\~/-}"
           done
           cd release
