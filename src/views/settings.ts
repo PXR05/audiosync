@@ -316,7 +316,10 @@ export function bindSettingsEvents(
     void SyncService.openConfigDir();
   });
 
-  root.addEventListener("click", (e) => {
+  const form = root.querySelector<HTMLFormElement>("#settings-form");
+  if (!form) return;
+
+  form.addEventListener("click", (e) => {
     const target = e.target as HTMLElement | null;
     const link = target?.closest<HTMLAnchorElement>("[data-open-url]");
     if (link) {
@@ -346,9 +349,6 @@ export function bindSettingsEvents(
         break;
     }
   });
-
-  const form = root.querySelector<HTMLFormElement>("#settings-form");
-  if (!form) return;
 
   const themeInput = form.querySelector<HTMLInputElement>('input[name="theme"]');
   const fontInput = form.querySelector<HTMLInputElement>('input[name="fontSize"]');
