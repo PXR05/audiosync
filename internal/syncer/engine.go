@@ -863,19 +863,27 @@ func shouldSkip(destPath string, rf sources.RemoteFile, entry SyncedFileEntry, c
 	if entry.ConvertSpec != "" {
 		return false
 	}
+	if entry.SourceFileID != "" && entry.SourceFileID == rf.ID {
+		if entry.Size > 0 && info.Size() != entry.Size {
+			return false
+		}
+		prevSourceSize := entry.SourceSize
+		if prevSourceSize == 0 {
+			prevSourceSize = entry.Size
+		}
+		if rf.Size > 0 && prevSourceSize > 0 && prevSourceSize != rf.Size {
+			return false
+		}
+		if rf.Checksum != "" && entry.Checksum != "" {
+			return rf.Checksum == entry.Checksum
+		}
+		if !rf.ModTime.IsZero() {
+			return absInt64(entry.ModTimeUnix-rf.ModTime.Unix()) <= 2
+		}
+		return true
+	}
 	if rf.Size > 0 && info.Size() != rf.Size {
 		return false
-	}
-	if entry.SourceFileID != "" && entry.SourceFileID == rf.ID && (rf.Size == 0 || entry.Size == rf.Size) {
-		if rf.Checksum != "" && entry.Checksum != "" {
-			if rf.Checksum == entry.Checksum {
-				return true
-			}
-		} else if !rf.ModTime.IsZero() && absInt64(entry.ModTimeUnix-rf.ModTime.Unix()) <= 2 {
-			return true
-		} else if rf.ModTime.IsZero() {
-			return true
-		}
 	}
 	if rf.Size > 0 && !rf.ModTime.IsZero() {
 		diff := info.ModTime().Sub(rf.ModTime)

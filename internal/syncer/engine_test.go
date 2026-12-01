@@ -9,6 +9,7 @@ import (
 
 	"cymatic-sync/internal/config"
 	"cymatic-sync/internal/devices"
+	"cymatic-sync/internal/sources"
 )
 
 func waitForJobsDone(t *testing.T, eng *Engine, timeout time.Duration) []SyncJob {
@@ -256,5 +257,50 @@ func TestAudioConversionAndIncrementalSkip(t *testing.T) {
 	jobs2 := waitForJobsDone(t, eng, 10*time.Second)
 	if jobs2[0].FilesCopied != 0 || jobs2[0].FilesSkipped != 1 {
 		t.Fatalf("expected 0 copied and 1 skipped on second run, got copied=%d skipped=%d", jobs2[0].FilesCopied, jobs2[0].FilesSkipped)
+	}
+}
+
+func TestShouldSkipWithOutdatedSourceSize(t *testing.T) {
+	dest := filepath.Join(t.TempDir(), "track.flac")
+	if err := os.WriteFile(dest, []byte("short"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	rf := sources.RemoteFile{
+		ID:       "track-1",
+		Size:     999,
+		Checksum: "track-1:999",
+	}
+	entry := SyncedFileEntry{
+		SourceFileID: "track-1",
+		Size:         5,
+		SourceSize:   999,
+		Checksum:     "track-1:999",
+	}
+
+	if !shouldSkip(dest, rf, entry, "") {
+		t.Fatal("expected unchanged file with outdated source size to be skipped")
+	}
+
+	if err := os.WriteFile(dest, []byte("no"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if shouldSkip(dest, rf, entry, "") {
+		t.Fatal("expected modified local file not to be skipped")
+	}
+
+	if err := os.WriteFile(dest, []byte("short"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rfChangedChecksum := rf
+	rfChangedChecksum.Checksum = "track-1:1000"
+	if shouldSkip(dest, rfChangedChecksum, entry, "") {
+		t.Fatal("expected changed checksum not to be skipped")
+	}
+
+	rfChangedSize := rf
+	rfChangedSize.Size = 1000
+	if shouldSkip(dest, rfChangedSize, entry, "") {
+		t.Fatal("expected changed remote size not to be skipped")
 	}
 }

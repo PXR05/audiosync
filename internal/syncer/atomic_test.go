@@ -83,14 +83,21 @@ func TestAtomicWriteStreamFailureLeavesTargetIntactAndNoTemps(t *testing.T) {
 	}
 }
 
-func TestAtomicWriteStreamSizeMismatch(t *testing.T) {
+func TestAtomicWriteStreamIgnoresSizeMismatch(t *testing.T) {
 	dir := t.TempDir()
-	dest := filepath.Join(dir, "bad.flac")
-	_, err := AtomicWriteStream(context.Background(), dest, io.NopCloser(strings.NewReader("short")), 999, time.Time{}, nil)
-	if err == nil {
-		t.Fatal("expected size mismatch error")
+	dest := filepath.Join(dir, "outdated-size.flac")
+	n, err := AtomicWriteStream(context.Background(), dest, io.NopCloser(strings.NewReader("short")), 999, time.Time{}, nil)
+	if err != nil {
+		t.Fatalf("expected size mismatch to be ignored, got error: %v", err)
 	}
-	if _, statErr := os.Stat(dest); !os.IsNotExist(statErr) {
-		t.Fatal("destination should not exist after size mismatch")
+	if n != 5 {
+		t.Fatalf("expected 5 written bytes, got %d", n)
+	}
+	got, err := os.ReadFile(dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "short" {
+		t.Fatalf("unexpected file contents: %q", got)
 	}
 }

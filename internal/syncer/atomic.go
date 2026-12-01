@@ -2,7 +2,6 @@ package syncer
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -25,7 +24,7 @@ func AtomicWriteStream(
 	ctx context.Context,
 	destPath string,
 	r io.Reader,
-	expectedSize int64,
+	_ int64,
 	modTime time.Time,
 	onBytes func(int64),
 ) (int64, error) {
@@ -81,11 +80,6 @@ func AtomicWriteStream(
 			_ = tmp.Close()
 			return written, rErr
 		}
-	}
-
-	if expectedSize > 0 && written != expectedSize {
-		_ = tmp.Close()
-		return written, fmt.Errorf("size mismatch: got %d bytes, expected %d", written, expectedSize)
 	}
 
 	if err := tmp.Sync(); err != nil {
