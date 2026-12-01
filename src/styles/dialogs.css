@@ -1,8 +1,8 @@
 dialog {
   background: var(--surface);
   color: var(--fg);
-  border: 1px solid var(--border);
-  border-radius: 24px;
+  border: 1px solid var(--border-strong);
+  border-radius: 0;
   padding: 0;
   max-width: 560px;
   width: calc(100vw - 32px);
@@ -59,19 +59,51 @@ dialog::backdrop {
 }
 
 dialog[open]::backdrop {
-  background-color: rgba(0, 0, 0, 0.4);
+  background-color: rgba(0, 0, 0, 0.45);
 
   @starting-style {
     background-color: rgba(0, 0, 0, 0);
   }
 }
 
+dialog[open].dialog-tabbed {
+  display: flex;
+  flex-direction: column;
+  height: min(520px, calc(100vh - 48px));
+  height: min(520px, calc(100dvh - 48px));
+}
+
+dialog[open].onboarding-dialog {
+  display: flex;
+  flex-direction: column;
+  height: min(580px, calc(100vh - 48px));
+  height: min(580px, calc(100dvh - 48px));
+}
+
+.dialog-form {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.dialog-tabbed .dialog-body,
+dialog.onboarding-dialog .dialog-body {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+
 .dialog-head {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: space-between;
-  padding: 18px 22px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 0 0 16px;
+  background: var(--bg);
   border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
 }
 
 .dialog-head-group {
@@ -83,16 +115,36 @@ dialog[open]::backdrop {
 
 .dialog-head h1 {
   margin: 0;
-  font-size: 1.12rem;
-  font-weight: 700;
+  display: flex;
+  align-items: center;
+  font-size: 0.98rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   color: var(--fg-strong);
+}
+
+.dialog-head > button {
+  height: 100%;
+  min-block-size: 100%;
+  border: none;
+  border-left: 1px solid var(--border);
+  padding: 0 16px;
+}
+
+.dialog-head > button.btn-icon-sm {
+  width: 44px;
+  min-inline-size: 44px;
+  padding: 0;
 }
 
 .dialog-tabs {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 12px 22px 0;
+  gap: 20px;
+  padding: 0 16px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
 }
 
 .dialog-tabs:empty {
@@ -101,43 +153,69 @@ dialog[open]::backdrop {
 
 .dialog-tab {
   background: transparent;
-  color: var(--muted);
-  padding: 0.42rem 0.95rem;
-  border-radius: 999px;
-  font-size: 0.9rem;
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  color: var(--faint);
+  padding: 10px 0;
+  min-block-size: 38px;
+  line-height: 1;
+  border-radius: 0;
+  font-size: 0.76rem;
   font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
 }
 
 .dialog-tab:hover {
-  background: var(--surface-subtle);
+  background: transparent;
   color: var(--fg-strong);
   opacity: 1;
 }
 
 .dialog-tab[aria-selected="true"] {
-  background: var(--primary-bg);
-  color: var(--primary-fg);
+  background: transparent;
+  color: var(--fg-strong);
+  border-bottom-color: var(--fg-strong);
 }
 
 .dialog-body {
-  padding: 20px 22px;
+  padding: 16px;
+  background: var(--surface);
   display: flex;
   flex-direction: column;
   gap: 14px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   max-height: calc(100vh - 185px);
 }
 
 .dialog-foot {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: flex-end;
-  gap: 8px;
-  padding: 14px 22px;
+  gap: 0;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
   border-top: 1px solid var(--border);
   background: var(--bg);
-  border-bottom-left-radius: 24px;
-  border-bottom-right-radius: 24px;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  flex-shrink: 0;
+}
+
+.dialog-foot > button {
+  height: 100%;
+  min-block-size: 100%;
+  padding: 0 18px;
+  border: none;
+  border-left: 1px solid var(--border);
+}
+
+.dialog-foot > button[style*="margin-right:auto"] {
+  border-left: none;
+  border-right: 1px solid var(--border);
 }
 
 dialog.onboarding-dialog {
@@ -154,7 +232,7 @@ dialog.onboarding-dialog {
 .step-dot {
   width: 7px;
   height: 7px;
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--surface-subtle);
   transition:
     width 180ms ease,
@@ -181,7 +259,7 @@ dialog.onboarding-dialog {
 
 .wizard-hero h1 {
   margin: 0;
-  font-size: 1.48rem;
+  font-size: 1.4rem;
   color: var(--fg-strong);
 }
 
@@ -200,7 +278,7 @@ dialog.onboarding-dialog {
 .wizard-preview-card {
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: 0;
   padding: 14px;
   display: flex;
   flex-direction: column;
@@ -229,14 +307,15 @@ dialog.onboarding-dialog {
   align-items: baseline;
   gap: 10px;
   padding: 8px 12px;
-  border-radius: 12px;
+  border-radius: 0;
+  border: 1px solid var(--border);
   background: var(--bg);
-  font-size: 0.88rem;
+  font-size: 0.85rem;
 }
 
 .log-ts {
-  color: var(--muted);
-  font-size: 0.8rem;
+  color: var(--faint);
+  font-size: 0.78rem;
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
 }

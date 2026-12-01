@@ -1,19 +1,22 @@
-import { SyncService, type AppState, type DeviceStatus, type SyncJob, type SyncMapping } from "../mygo";
+import { SyncService, type AppState, type DeviceStatus, type Source, type SyncJob, type SyncMapping } from "../mygo";
 import { esc, fmtSpeed, isActiveJob, jobProgressPct } from "../lib/format";
 import { icons } from "../lib/icons";
 import {
   bindDeviceItemEvents,
   bindRuleItemEvents,
+  bindSourceItemEvents,
   renderDeviceItem,
   renderEmptyCard,
   renderProgressBar,
   renderRuleItem,
+  renderSourceItem,
 } from "../lib/ui";
 
 export interface OverviewHandlers {
   onLaunchOnboarding: () => void;
   onNavigate: (tab: "sources" | "devices" | "mappings") => void;
   onOpenJob: (jobId: string) => void;
+  onEditSource: (source?: Source) => void;
   onEditMapping: (mapping?: SyncMapping) => void;
   onEditDevice: (st: DeviceStatus) => void;
   onAddDevice: () => void;
@@ -25,6 +28,7 @@ export function renderOverview(state: AppState): string {
   const activeJobs = jobs.filter(isActiveJob);
   const needsSetup = config.sources.length === 0 || config.devices.length === 0 || config.mappings.length === 0;
   const canCreateRule = config.sources.length > 0 && config.devices.length > 0;
+  const enabledRules = config.mappings.filter((m) => m.enabled).length;
 
   const lookups = {
     sourceById: new Map(config.sources.map((s) => [s.id, s])),
@@ -32,83 +36,22 @@ export function renderOverview(state: AppState): string {
     statusById: new Map(statuses.map((s) => [s.device.id, s])),
   };
 
-  const heroTitle =
-    activeJobs.length > 0
-      ? `Syncing ${activeJobs.length} device${activeJobs.length > 1 ? "s" : ""}`
-      : needsSetup
-        ? "Welcome to AudioSync"
-        : connected.length > 0
-          ? "Ready to sync"
-          : "All caught up";
-
-  const enabledRules = config.mappings.filter((m) => m.enabled).length;
-  const heroSub =
-    activeJobs.length > 0
-      ? "Transferring music atomically in the background."
-      : `${connected.length} device${connected.length === 1 ? "" : "s"} online · ${enabledRules} active rule${enabledRules === 1 ? "" : "s"}`;
-
-  const statusPillClass = activeJobs.length > 0 ? "live" : connected.length > 0 ? "ok" : "";
-  const statusDotClass = activeJobs.length > 0 ? "live" : connected.length > 0 ? "online" : "";
-  const statusPillText =
-    activeJobs.length > 0 ? "Syncing" : connected.length > 0 ? "Online" : "Idle";
-
   return `
-    <div class="bento-grid">
-      <div class="bento-card fill bento-span-8">
-        <div class="bento-card-head">
-          <span class="pill ${statusPillClass}">
-            <span class="status-dot ${statusDotClass}"></span>
-            <span>${statusPillText}</span>
-          </span>
-        </div>
-        <div class="bento-hero-body">
-          <div style="min-width:0">
-            <h1 class="page-title">${heroTitle}</h1>
-            <p class="page-sub">${heroSub}</p>
-          </div>
-          <div style="flex-shrink:0">
-            ${
-              activeJobs.length > 0
-                ? `<button type="button" class="btn-danger" data-action="cancel-all">${icons.stop(15)}<span>Stop</span></button>`
-                : `<button type="button" class="btn-primary" data-action="sync-all" ${connected.length === 0 || config.mappings.length === 0 ? "disabled" : ""}>${icons.play(14)}<span>Sync now</span></button>`
-            }
-          </div>
-        </div>
-      </div>
-
-      <div class="bento-card bento-span-4">
-        <div class="bento-card-head">
-          <span class="bento-card-title">Library</span>
-        </div>
-        <div class="bento-stat-list">
-          <div class="bento-stat-row" data-action="nav-tab" data-target="sources">
-            <span class="bento-stat-label">${icons.sources(18)}<span>Sources</span></span>
-            <span class="bento-stat-value">${config.sources.length}</span>
-          </div>
-          <div class="bento-stat-row" data-action="nav-tab" data-target="devices">
-            <span class="bento-stat-label">${icons.devices(18)}<span>Devices online</span></span>
-            <span class="bento-stat-value">${connected.length}/${statuses.length}</span>
-          </div>
-          <div class="bento-stat-row" data-action="nav-tab" data-target="mappings">
-            <span class="bento-stat-label">${icons.mappings(18)}<span>Active rules</span></span>
-            <span class="bento-stat-value">${enabledRules}/${config.mappings.length}</span>
-          </div>
-        </div>
-      </div>
-
+    <div class="workspace-shell">
+      <h1 class="visually-hidden">AudioSync</h1>
       ${
         needsSetup
           ? `
-            <div class="bento-card clickable bento-span-12" data-action="launch-onboarding">
-              <div class="row-between" style="padding:4px 6px;gap:14px">
-                <div style="display:flex;align-items:center;gap:14px;min-width:0">
-                  <div class="squircle inverted">${icons.sparkles(19)}</div>
+            <div class="workspace-banner clickable" data-action="launch-onboarding">
+              <div class="workspace-banner-inner">
+                <div style="display:flex;align-items:center;gap:14px;min-width:0;padding:10px 0">
+                  <div class="squircle inverted">${icons.sparkles(18)}</div>
                   <div class="row-card-body">
-                    <div class="row-title" style="font-size:1.04rem">Finish setting up AudioSync</div>
-                    <div class="row-sub" style="font-size:0.9rem">Connect a music source, pick a device, and choose what to sync.</div>
+                    <div class="row-title">Finish setting up AudioSync</div>
+                    <div class="row-sub">Connect a music source, pick a device, and choose what to sync.</div>
                   </div>
                 </div>
-                <span class="btn-primary btn-sm" style="border-radius:999px;padding:0.45rem 0.95rem;flex-shrink:0">Start guide</span>
+                <span class="btn-primary workspace-banner-cta">Start guide</span>
               </div>
             </div>
           `
@@ -118,74 +61,118 @@ export function renderOverview(state: AppState): string {
       ${
         activeJobs.length > 0
           ? `
-            <div class="bento-card bento-span-12">
-              <div class="bento-card-head">
-                <span class="bento-card-title">In progress</span>
+            <div class="workspace-banner">
+              <div class="jobs-strip-head">
+                <span class="section-label">In progress</span>
                 <span class="pill live">${activeJobs.length} active</span>
               </div>
-              <div class="stack-sm">${activeJobs.map(renderActiveJob).join("")}</div>
+              <div class="jobs-strip-grid">
+                ${activeJobs.map(renderActiveJob).join("")}
+              </div>
             </div>
           `
           : ""
       }
 
-      <div class="bento-card bento-span-5">
-        <div class="bento-card-head">
-          <span class="bento-card-title">Connected devices</span>
-          <button type="button" class="btn-ghost btn-sm" data-action="add-device" title="Add target device" aria-label="Add target device" style="padding:0.3rem">
-            ${icons.plus(16)}
-          </button>
-        </div>
-        ${
-          connected.length === 0
-            ? renderEmptyCard({
-                icon: icons.devices(19),
-                message: "No devices plugged in right now.",
-                inset: true,
-              })
-            : `<div class="stack-sm">
-                ${connected
-                  .map((s) =>
-                    renderDeviceItem(
-                      s,
-                      config.mappings.filter((m) => m.deviceId === s.device.id && m.enabled).length,
-                      "bento"
-                    )
-                  )
-                  .join("")}
-              </div>`
-        }
-      </div>
-
-      <div class="bento-card bento-span-7">
-        <div class="bento-card-head">
-          <span class="bento-card-title">Sync rules</span>
-          <div class="row-actions">
-            ${config.mappings.length > 5 ? `<button type="button" class="btn-ghost btn-sm" data-action="nav-tab" data-target="mappings">See all</button>` : ""}
-            <button type="button" class="btn-ghost btn-sm" data-action="add-mapping" title="New rule" aria-label="New rule" ${!canCreateRule ? "disabled" : ""} style="padding:0.3rem">
+      <div class="sharp-grid">
+        <section class="grid-pane pane-sources">
+          <div class="pane-head">
+            <h2 class="pane-heading">
+              <button type="button" class="pane-title-btn" data-action="nav-tab" data-target="sources">
+                <span>Sources</span>
+                <span class="pane-count">${config.sources.length}</span>
+                <span class="pane-title-arrow">${icons.arrowRight(14)}</span>
+              </button>
+            </h2>
+            <button type="button" class="btn-ghost btn-icon-sm" data-action="add-source" title="Add source" aria-label="Add source">
               ${icons.plus(16)}
             </button>
           </div>
-        </div>
-        ${
-          config.mappings.length === 0
-            ? renderEmptyCard({
-                icon: icons.mappings(19),
-                message: canCreateRule
-                  ? "No rules yet. Create one to link a source and device."
-                  : "Add a source and a device first to create sync rules.",
-                actionHtml: canCreateRule
-                  ? `<button type="button" class="btn-primary btn-sm" data-action="add-mapping">New rule</button>`
-                  : undefined,
-                inset: true,
-              })
-            : `<div class="stack-sm">
-                ${config.mappings
-                  .slice(0, 5)
-                  .map((m) => renderRuleItem(m, lookups, "bento"))
-                  .join("")}
-              </div>`
-        }
+          <div class="pane-body">
+            ${
+              config.sources.length === 0
+                ? renderEmptyCard({
+                    icon: icons.sources(20),
+                    message: "No music sources yet. Add a server, SMB share, or local folder.",
+                    actionHtml: `<button type="button" class="btn-primary btn-sm" data-action="add-source">Add source</button>`,
+                    pane: true,
+                  })
+                : `<div class="grid-list">
+                    ${config.sources.map((s, i) => renderSourceItem(s, "grid", i + 1)).join("")}
+                  </div>`
+            }
+          </div>
+        </section>
+
+        <section class="grid-pane pane-devices">
+          <div class="pane-head">
+            <h2 class="pane-heading">
+              <button type="button" class="pane-title-btn" data-action="nav-tab" data-target="devices">
+                <span>Connected devices</span>
+                <span class="pane-count">${connected.length}/${statuses.length}</span>
+                <span class="pane-title-arrow">${icons.arrowRight(14)}</span>
+              </button>
+            </h2>
+            <button type="button" class="btn-ghost btn-icon-sm" data-action="add-device" title="Add target device" aria-label="Add target device">
+              ${icons.plus(16)}
+            </button>
+          </div>
+          <div class="pane-body">
+            ${
+              connected.length === 0
+                ? renderEmptyCard({
+                    icon: icons.devices(20),
+                    message: "No devices plugged in right now.",
+                    pane: true,
+                  })
+                : `<div class="grid-list">
+                    ${connected
+                      .map((s, i) =>
+                        renderDeviceItem(
+                          s,
+                          config.mappings.filter((m) => m.deviceId === s.device.id && m.enabled).length,
+                          "grid",
+                          i + 1
+                        )
+                      )
+                      .join("")}
+                  </div>`
+            }
+          </div>
+        </section>
+
+        <section class="grid-pane pane-rules">
+          <div class="pane-head">
+            <h2 class="pane-heading">
+              <button type="button" class="pane-title-btn" data-action="nav-tab" data-target="mappings">
+                <span>Sync rules</span>
+                <span class="pane-count">${enabledRules}/${config.mappings.length}</span>
+                <span class="pane-title-arrow">${icons.arrowRight(14)}</span>
+              </button>
+            </h2>
+            <button type="button" class="btn-ghost btn-icon-sm" data-action="add-mapping" title="New rule" aria-label="New rule" ${!canCreateRule ? "disabled" : ""}>
+              ${icons.plus(16)}
+            </button>
+          </div>
+          <div class="pane-body">
+            ${
+              config.mappings.length === 0
+                ? renderEmptyCard({
+                    icon: icons.mappings(20),
+                    message: canCreateRule
+                      ? "No rules yet. Create one to link a source and device."
+                      : "Add a source and a device first to create sync rules.",
+                    actionHtml: canCreateRule
+                      ? `<button type="button" class="btn-primary btn-sm" data-action="add-mapping">New rule</button>`
+                      : undefined,
+                    pane: true,
+                  })
+                : `<div class="grid-list">
+                    ${config.mappings.map((m, i) => renderRuleItem(m, lookups, "grid", i + 1)).join("")}
+                  </div>`
+            }
+          </div>
+        </section>
       </div>
     </div>
   `;
@@ -201,12 +188,12 @@ function renderActiveJob(j: SyncJob): string {
   const pct = jobProgressPct(j);
 
   return `
-    <div class="inset-card clickable" data-job-card="${esc(j.id)}" data-action="open-job" data-id="${esc(j.id)}" style="gap:10px">
+    <div class="job-cell" data-job-card="${esc(j.id)}" data-action="open-job" data-id="${esc(j.id)}">
       <div class="row-between">
         <div style="display:flex;align-items:center;gap:10px;min-width:0">
           <span class="status-dot live"></span>
           <div style="min-width:0">
-            <div class="row-title" style="font-size:1.04rem">${esc(j.deviceName)}</div>
+            <div class="row-title">${esc(j.deviceName)}</div>
             <div class="row-sub" data-job-sub>${esc(jobSubtitle(j))}</div>
           </div>
         </div>
@@ -237,6 +224,9 @@ export function bindOverviewEvents(
   handlers: OverviewHandlers
 ): void {
   root.querySelector('[data-action="launch-onboarding"]')?.addEventListener("click", handlers.onLaunchOnboarding);
+  root.querySelectorAll<HTMLButtonElement>('[data-action="add-source"]').forEach((btn) =>
+    btn.addEventListener("click", () => handlers.onEditSource(undefined))
+  );
   root.querySelector('[data-action="add-device"]')?.addEventListener("click", handlers.onAddDevice);
   root.querySelectorAll<HTMLElement>('[data-action="nav-tab"]').forEach((el) =>
     el.addEventListener("click", () => {
@@ -244,8 +234,6 @@ export function bindOverviewEvents(
       if (target) handlers.onNavigate(target);
     })
   );
-  root.querySelector('[data-action="sync-all"]')?.addEventListener("click", () => void SyncService.syncAll());
-  root.querySelector('[data-action="cancel-all"]')?.addEventListener("click", () => void SyncService.cancelAll());
   root.querySelectorAll<HTMLElement>('[data-action="open-job"]').forEach((card) =>
     card.addEventListener("click", () => {
       if (card.dataset.id) handlers.onOpenJob(card.dataset.id);
@@ -257,6 +245,7 @@ export function bindOverviewEvents(
       if (btn.dataset.id) void SyncService.cancelJob(btn.dataset.id);
     })
   );
+  bindSourceItemEvents(root, state.config.sources, handlers.onEditSource);
   bindDeviceItemEvents(root, state.statuses, handlers.onEditDevice);
   root.querySelectorAll<HTMLButtonElement>('[data-action="add-mapping"]').forEach((btn) =>
     btn.addEventListener("click", () => handlers.onEditMapping(undefined))

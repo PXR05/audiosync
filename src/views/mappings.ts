@@ -14,28 +14,31 @@ export function renderMappings(state: AppState): string {
   return `
     ${renderPageHead({
       title: "Sync rules",
-      subtitle: "Choose which music goes to each device folder.",
       actionsHtml: `<button type="button" class="icon-btn dark" data-action="add-mapping" title="New rule" aria-label="New rule" ${!canCreate ? "disabled" : ""}>${icons.plus(18)}</button>`,
     })}
 
-    ${
-      !canCreate
-        ? renderEmptyCard({
-            icon: icons.mappings(20),
-            title: "Add a source and a device first",
-            message: "Once you have at least one source and one device, you can link them here.",
-          })
-        : mappings.length === 0
+    <div class="subview-body">
+      ${
+        !canCreate
           ? renderEmptyCard({
               icon: icons.mappings(20),
-              title: "No sync rules yet",
-              message: "Create a rule to sync an entire library or pick specific albums, artists, or playlists.",
-              actionHtml: `<button type="button" class="btn-primary btn-sm" data-action="add-mapping" style="margin-top:4px">New rule</button>`,
+              title: "Add a source and a device first",
+              message: "Once you have at least one source and one device, you can link them here.",
+              pane: true,
             })
-          : `<div class="stack">
-              ${mappings.map((m) => renderRuleItem(m, lookups, "row")).join("")}
-            </div>`
-    }
+          : mappings.length === 0
+            ? renderEmptyCard({
+                icon: icons.mappings(20),
+                title: "No sync rules yet",
+                message: "Create a rule to sync an entire library or pick specific albums, artists, or playlists.",
+                actionHtml: `<button type="button" class="btn-primary btn-sm" data-action="add-mapping" style="margin-top:4px">New rule</button>`,
+                pane: true,
+              })
+            : `<div class="grid-list subview-list">
+                ${mappings.map((m, i) => renderRuleItem(m, lookups, "grid", i + 1)).join("")}
+              </div>`
+      }
+    </div>
   `;
 }
 

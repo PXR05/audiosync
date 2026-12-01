@@ -16,7 +16,6 @@ export function renderDevices(state: AppState): string {
   return `
     ${renderPageHead({
       title: "Devices",
-      subtitle: "USB players, SD cards, and local folder targets.",
       actionsHtml: `
         <div class="row-actions">
           <button type="button" class="icon-btn" data-action="refresh-devices" title="Rescan drives" aria-label="Rescan drives">
@@ -29,49 +28,58 @@ export function renderDevices(state: AppState): string {
       `,
     })}
 
-    ${
-      unregistered.length > 0
-        ? `
-          <section>
-            <div class="section-label-row"><span class="section-label">Detected drives</span></div>
-            <div class="stack">
-              ${unregistered
-                .map((v) =>
-                  renderDetectedVolumeCard(
-                    v,
-                    `<button type="button" class="btn-primary btn-sm" data-action="register-vol" data-mount="${esc(v.mountPath)}" data-label="${esc(v.volumeLabel)}">Add</button>`,
-                    "row"
-                  )
-                )
-                .join("")}
-            </div>
-          </section>
-        `
-        : ""
-    }
-
-    <section>
+    <div class="subview-body">
       ${
-        statuses.length === 0
-          ? renderEmptyCard({
-              icon: icons.devices(20),
-              title: "No registered devices",
-              message: "Plug in a USB player or SD card to register it, or add a local folder target.",
-              actionHtml: `<button type="button" class="btn-primary btn-sm" data-action="add-device" style="margin-top:4px">Add device</button>`,
-            })
-          : `<div class="tile-2-grid">
-              ${statuses
-                .map((st) =>
-                  renderDeviceItem(
-                    st,
-                    state.config.mappings.filter((m) => m.deviceId === st.device.id).length,
-                    "tile"
+        unregistered.length > 0
+          ? `
+            <section>
+              <div class="subview-section-head"><span class="section-label">Detected drives</span></div>
+              <div class="grid-list subview-list">
+                ${unregistered
+                  .map((v) =>
+                    renderDetectedVolumeCard(
+                      v,
+                      `<button type="button" class="btn-primary btn-sm" data-action="register-vol" data-mount="${esc(v.mountPath)}" data-label="${esc(v.volumeLabel)}">Add</button>`,
+                      "row"
+                    )
                   )
-                )
-                .join("")}
-            </div>`
+                  .join("")}
+              </div>
+            </section>
+          `
+          : ""
       }
-    </section>
+
+      <section style="display:flex;flex-direction:column;flex:1">
+        ${
+          unregistered.length > 0 && statuses.length > 0
+            ? `<div class="subview-section-head"><span class="section-label">Registered devices</span></div>`
+            : ""
+        }
+        ${
+          statuses.length === 0
+            ? renderEmptyCard({
+                icon: icons.devices(20),
+                title: "No registered devices",
+                message: "Plug in a USB player or SD card to register it, or add a local folder target.",
+                actionHtml: `<button type="button" class="btn-primary btn-sm" data-action="add-device" style="margin-top:4px">Add device</button>`,
+                pane: true,
+              })
+            : `<div class="sharp-tile-grid">
+                ${statuses
+                  .map((st, i) =>
+                    renderDeviceItem(
+                      st,
+                      state.config.mappings.filter((m) => m.deviceId === st.device.id).length,
+                      "tile",
+                      i + 1
+                    )
+                  )
+                  .join("")}
+              </div>`
+        }
+      </section>
+    </div>
   `;
 }
 

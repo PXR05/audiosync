@@ -144,9 +144,8 @@ func main() {
 			MinWidth:        780,
 			MinHeight:       540,
 			TitleBarStyle:   mygo.TitleBarHidden,
-			TitleBarHeight:  44,
 			Hidden:          startHidden,
-			BackgroundColor: "light-dark(#f7f7f7, #0a0a0a)",
+			BackgroundColor: "light-dark(#fbfbfb, #0c0c0c)",
 			StateKey:        "main",
 			URL:             "/",
 		})

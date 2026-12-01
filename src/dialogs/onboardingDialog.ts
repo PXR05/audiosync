@@ -100,7 +100,7 @@ export function openOnboardingWizard(
     if (step === 1) {
       dialog.innerHTML = `
         ${renderDialogHead("onboarding-title", "Step 1 · Add music source", renderDots())}
-        <form id="ob-source-form">
+        <form id="ob-source-form" class="dialog-form">
           <div class="dialog-body" id="ob-source-mount"></div>
           <div class="dialog-foot">
             <button type="button" class="btn-ghost btn-sm" id="ob-back">Back</button>
@@ -183,7 +183,7 @@ export function openOnboardingWizard(
     dialog.innerHTML = `
       ${renderDialogHead("onboarding-title", "Step 3 · Sync rule &amp; preferences", renderDots())}
       <div class="dialog-tabs" id="ob-rule-tabs" role="tablist" aria-label="Rule settings"></div>
-      <form id="ob-finish-form">
+      <form id="ob-finish-form" class="dialog-form">
         <div class="dialog-body">
           <div id="ob-rule-mount"></div>
           <div class="inset-card tight">

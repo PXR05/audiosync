@@ -10,13 +10,14 @@ export function openMappingDialog(
 ): void {
   const dialog = createDialog({
     id: "mapping-dialog",
+    className: "dialog-tabbed",
     labelledBy: "mapping-dialog-title",
   });
 
   dialog.innerHTML = `
     ${renderDialogHead("mapping-dialog-title", existing ? "Edit sync rule" : "New sync rule")}
     <div class="dialog-tabs" id="map-tabs" role="tablist" aria-label="Rule settings"></div>
-    <form id="mapping-form">
+    <form id="mapping-form" class="dialog-form">
       <div class="dialog-body">
         <div id="map-form-mount"></div>
         <div id="map-preview-banner" class="test-banner" style="display:none"></div>

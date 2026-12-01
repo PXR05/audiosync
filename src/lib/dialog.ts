@@ -50,7 +50,7 @@ export function renderDialogHead(titleId: string, title: string, extraLeftHtml =
           ? `<div class="dialog-head-group">${extraLeftHtml}<h1 id="${titleId}">${title}</h1></div>`
           : `<h1 id="${titleId}">${title}</h1>`
       }
-      <button type="button" class="btn-ghost btn-sm" data-close>${icons.close(16)}</button>
+      <button type="button" class="btn-ghost btn-icon-sm" data-close aria-label="Close" title="Close">${icons.close(16)}</button>
     </div>
   `;
 }

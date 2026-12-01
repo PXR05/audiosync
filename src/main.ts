@@ -35,57 +35,76 @@ function mountShell(): void {
 
   root.innerHTML = `
     <div class="app-shell">
-      <div class="titlebar" aria-hidden="true"></div>
+      <header class="titlebar">
+        <button type="button" class="titlebar-brand" id="btn-brand-settings" title="Settings" aria-label="AudioSync — Settings">
+          <span class="brand-circle" aria-hidden="true"></span>
+          <span>AudioSync</span>
+        </button>
+      </header>
       <main class="app-main">
         <div class="page-wrap">
-          <header class="app-header" id="app-header">
-            <div class="app-header-brand">
-              <span class="brand-circle" aria-hidden="true"></span>
-              <span>AudioSync</span>
-            </div>
-            <div class="app-header-actions">
-              <button type="button" class="icon-btn" id="btn-activity" title="Activity &amp; logs" aria-label="Activity &amp; logs">
-                ${icons.clock(18)}
-              </button>
-              <button type="button" class="icon-btn" id="btn-settings" title="Settings" aria-label="Settings">
-                ${icons.settings(18)}
-              </button>
-            </div>
-          </header>
           <div class="view-container" id="view-container"></div>
         </div>
       </main>
-      <footer class="statusbar" id="statusbar" role="status" aria-live="polite"></footer>
+      <footer class="statusbar" id="statusbar">
+        <button type="button" class="statusbar-info" id="statusbar-info" role="status" aria-live="polite" title="Activity &amp; logs"></button>
+        <button type="button" class="btn-primary btn-sm statusbar-sync" id="btn-sync-toggle">
+          ${icons.play(13)}<span>Sync now</span>
+        </button>
+      </footer>
     </div>
   `;
 
-  root.querySelector("#btn-settings")?.addEventListener("click", () => {
-    currentTab = "settings";
+  root.querySelector("#btn-brand-settings")?.addEventListener("click", () => {
+    currentTab = currentTab === "settings" ? "overview" : "settings";
     updateTopbarState();
     renderView(true);
   });
 
-  root.querySelector("#btn-activity")?.addEventListener("click", () => {
-    if (state) openActivityDialog(state);
+  root.querySelector("#btn-sync-toggle")?.addEventListener("click", () => {
+    if ((state?.jobs || []).some(isActiveJob)) {
+      void SyncService.cancelAll();
+    } else {
+      void SyncService.syncAll();
+    }
   });
-  root.querySelector("#statusbar")?.addEventListener("click", () => {
+
+  root.querySelector("#statusbar-info")?.addEventListener("click", () => {
     if (state) openActivityDialog(state);
   });
 }
 
 function updateTopbarState(): void {
-  const header = root.querySelector<HTMLElement>("#app-header");
-  if (header) {
-    header.style.display = currentTab === "overview" ? "flex" : "none";
+  const brandBtn = root.querySelector<HTMLButtonElement>("#btn-brand-settings");
+  if (brandBtn) {
+    const isSettings = currentTab === "settings";
+    brandBtn.classList.toggle("active", isSettings);
+    brandBtn.setAttribute("aria-pressed", String(isSettings));
   }
 
   const activeJobs = (state?.jobs || []).filter(isActiveJob);
-  root.querySelector("#btn-activity")?.classList.toggle("active", activeJobs.length > 0);
+  const syncBtn = root.querySelector<HTMLButtonElement>("#btn-sync-toggle");
+  if (syncBtn) {
+    const isSyncing = activeJobs.length > 0;
+    const connectedCount = (state?.statuses || []).filter((s) => s.connected).length;
+    const mappingCount = state?.config.mappings.length ?? 0;
+    const nextMode = isSyncing ? "stop" : "sync";
+
+    syncBtn.disabled = !isSyncing && (connectedCount === 0 || mappingCount === 0);
+    if (syncBtn.dataset.mode !== nextMode) {
+      syncBtn.dataset.mode = nextMode;
+      syncBtn.className = isSyncing ? "btn-danger btn-sm statusbar-sync" : "btn-primary btn-sm statusbar-sync";
+      syncBtn.innerHTML = isSyncing
+        ? `${icons.stop(13)}<span>Stop</span>`
+        : `${icons.play(13)}<span>Sync now</span>`;
+    }
+  }
+
   updateStatusBar(activeJobs);
 }
 
 function updateStatusBar(activeJobs: SyncJob[]): void {
-  const bar = root.querySelector<HTMLElement>("#statusbar");
+  const bar = root.querySelector<HTMLElement>("#statusbar-info");
   if (!bar || !state) return;
 
   let dot = "";
@@ -138,6 +157,7 @@ function renderView(animate = false): void {
           renderView(true);
         },
         onOpenJob: (jobId: string) => openJobDetailDialog(jobId, () => state?.jobs || []),
+        onEditSource: (src?: Source) => openSourceDialog(src, refreshState),
         onEditMapping: (m?: SyncMapping) => openMappingDialog(state!, m, refreshState),
         onEditDevice: (st: DeviceStatus) => openDeviceDialog(st, refreshState),
         onAddDevice: () => openAddDeviceDialog(state!, refreshState),
@@ -177,7 +197,6 @@ function renderView(animate = false): void {
         (saved) => {
           if (state) {
             state.config.settings = saved;
-            renderView(false);
           }
         },
         launchOnboarding

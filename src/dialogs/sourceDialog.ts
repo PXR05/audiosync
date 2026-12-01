@@ -8,12 +8,13 @@ export function openSourceDialog(
 ): void {
   const dialog = createDialog({
     id: "source-dialog",
+    className: "dialog-tabbed",
     labelledBy: "source-dialog-title",
   });
 
   dialog.innerHTML = `
     ${renderDialogHead("source-dialog-title", existing ? "Edit source" : "Add music source")}
-    <form id="source-form">
+    <form id="source-form" class="dialog-form">
       <div class="dialog-body" id="source-form-mount"></div>
       <div class="dialog-foot">
         ${existing ? `<button type="button" class="btn-ghost btn-sm btn-danger" id="btn-delete-source" style="margin-right:auto">Delete</button>` : ""}

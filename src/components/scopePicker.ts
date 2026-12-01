@@ -79,7 +79,7 @@ export function mountScopePicker(
             : `
               <div class="scope-box">
                 <div class="row-between" style="gap:8px">
-                  <input type="text" data-scope-search placeholder="Filter ${esc(filterType)}..." value="${esc(search)}" style="padding:0.42rem 0.7rem" />
+                  <input type="text" data-scope-search placeholder="Filter ${esc(filterType)}..." value="${esc(search)}" />
                   <span class="pill accent">${selected.size} selected</span>
                   <button type="button" class="btn-sm" data-scope-all>All</button>
                   <button type="button" class="btn-sm btn-ghost" data-scope-clear>Clear</button>

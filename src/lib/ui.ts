@@ -8,6 +8,7 @@ import {
 } from "../mygo";
 import {
   conversionSummary,
+  describeSource,
   esc,
   fmtBytes,
   scopeSummary,
@@ -18,7 +19,6 @@ import { deviceIcon, icons, sourceTypeIcon } from "./icons";
 
 export function renderPageHead(opts: {
   title: string;
-  subtitle: string;
   actionsHtml?: string;
 }): string {
   return `
@@ -27,7 +27,7 @@ export function renderPageHead(opts: {
         <button type="button" class="icon-btn" data-action="go-back" title="Back to Home" aria-label="Back to Home">
           ${icons.arrowLeft(18)}
         </button>
-        <h1 class="page-title" title="${opts.subtitle}">${opts.title}</h1>
+        <h1 class="page-title">${opts.title}</h1>
       </div>
       ${opts.actionsHtml ?? ""}
     </div>
@@ -73,7 +73,18 @@ export function renderEmptyCard(opts: {
   message: string;
   actionHtml?: string;
   inset?: boolean;
+  pane?: boolean;
 }): string {
+  if (opts.pane) {
+    return `
+      <div class="pane-empty">
+        <div class="squircle">${opts.icon}</div>
+        ${opts.title ? `<h3>${opts.title}</h3>` : ""}
+        <p>${opts.message}</p>
+        ${opts.actionHtml ?? ""}
+      </div>
+    `;
+  }
   if (opts.inset) {
     return `
       <div class="inset-card" style="align-items:center;text-align:center;padding:24px 16px;gap:8px">
@@ -94,6 +105,64 @@ export function renderEmptyCard(opts: {
   `;
 }
 
+function fmtIndex(index?: number): string {
+  return index != null ? `<span class="row-idx">${String(index).padStart(2, "0")}</span>` : "";
+}
+
+export function renderSourceItem(s: Source, variant: "grid" | "row" = "grid", index?: number): string {
+  const cls = variant === "grid" ? "grid-row clickable" : "row-card clickable";
+  return `
+    <div class="${cls}" data-action="edit-source" data-id="${esc(s.id)}">
+      ${fmtIndex(index)}
+      <div class="squircle">${sourceTypeIcon(s.type, 18)}</div>
+      <div class="row-card-body">
+        <div class="row-title">${esc(s.name)}</div>
+        <div class="row-sub" data-source-sub="${esc(s.id)}">${esc(describeSource(s))}${!s.enabled ? " · Paused" : ""}</div>
+      </div>
+      <button type="button" class="btn-sm" data-action="test-source" data-id="${esc(s.id)}">Test</button>
+    </div>
+  `;
+}
+
+export function bindSourceItemEvents(
+  root: HTMLElement,
+  sources: Source[],
+  onEdit: (s: Source) => void
+): void {
+  root.querySelectorAll<HTMLElement>('[data-action="edit-source"]').forEach((row) =>
+    row.addEventListener("click", () => {
+      const src = sources.find((s) => s.id === row.dataset.id);
+      if (src) onEdit(src);
+    })
+  );
+
+  root.querySelectorAll<HTMLButtonElement>('[data-action="test-source"]').forEach((btn) =>
+    btn.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      const src = sources.find((s) => s.id === btn.dataset.id);
+      if (!src) return;
+      const subEl = root.querySelector<HTMLElement>(`[data-source-sub="${CSS.escape(src.id)}"]`);
+      btn.disabled = true;
+      btn.textContent = "Testing...";
+      try {
+        const res = await SyncService.testSource(src);
+        if (subEl) {
+          subEl.style.color = res.ok ? "var(--ok)" : "var(--danger)";
+          subEl.textContent = res.message;
+        }
+      } catch (err) {
+        if (subEl) {
+          subEl.style.color = "var(--danger)";
+          subEl.textContent = String(err);
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Test";
+      }
+    })
+  );
+}
+
 export function renderDetectedVolumeCard(
   v: DetectedVolume,
   actionHtml: string,
@@ -102,7 +171,7 @@ export function renderDetectedVolumeCard(
   const pct = storageUsagePct(v.totalBytes, v.freeBytes);
   if (variant === "row") {
     return `
-      <div class="row-card">
+      <div class="grid-row">
         <div class="squircle ok">${icons.usb(18)}</div>
         <div class="row-card-body">
           <div class="row-title">${esc(v.volumeLabel || "Removable drive")} (${esc(v.mountPath)})</div>
@@ -133,25 +202,23 @@ export function renderDetectedVolumeCard(
 export function renderDeviceItem(
   st: DeviceStatus,
   mappingCount: number,
-  variant: "tile" | "bento"
+  variant: "tile" | "grid",
+  index?: number
 ): string {
   const { device, connected, mountPath, totalBytes, freeBytes } = st;
   const pct = storageUsagePct(totalBytes, freeBytes);
   const progress = totalBytes > 0 ? renderProgressBar(pct, "ok") : "";
 
-  if (variant === "bento") {
+  if (variant === "grid") {
     return `
-      <div class="inset-card clickable" data-action="edit-device" data-id="${esc(device.id)}">
-        <div class="row-between">
-          <div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1">
-            <div class="squircle ok">${deviceIcon(device.customPath, 19)}</div>
-            <div class="row-card-body">
-              <div class="row-title" style="font-size:1.04rem">${esc(device.name)}</div>
-              <div class="row-sub" style="font-size:0.9rem">${totalBytes > 0 ? `${fmtBytes(freeBytes)} free` : esc(mountPath)}</div>
-            </div>
-          </div>
-          <button type="button" class="btn-sm" data-action="sync-device" data-id="${esc(device.id)}" ${mappingCount === 0 ? "disabled" : ""}>Sync</button>
+      <div class="grid-row clickable" data-action="edit-device" data-id="${esc(device.id)}">
+        ${fmtIndex(index)}
+        <div class="squircle ok">${deviceIcon(device.customPath, 18)}</div>
+        <div class="row-card-body">
+          <div class="row-title">${esc(device.name)}</div>
+          <div class="row-sub">${totalBytes > 0 ? `${fmtBytes(freeBytes)} free` : esc(mountPath)}</div>
         </div>
+        <button type="button" class="btn-sm" data-action="sync-device" data-id="${esc(device.id)}" ${mappingCount === 0 ? "disabled" : ""}>Sync</button>
       </div>
     `;
   }
@@ -159,7 +226,10 @@ export function renderDeviceItem(
   return `
     <div class="tile-card clickable" data-action="edit-device" data-id="${esc(device.id)}">
       <div class="row-between">
-        <div class="squircle ${connected ? "ok" : ""}">${deviceIcon(device.customPath, 18)}</div>
+        <div style="display:flex;align-items:center;gap:10px">
+          ${fmtIndex(index)}
+          <div class="squircle ${connected ? "ok" : ""}">${deviceIcon(device.customPath, 18)}</div>
+        </div>
         <button type="button" class="btn-sm" data-action="sync-device" data-id="${esc(device.id)}" ${!connected || mappingCount === 0 ? "disabled" : ""}>Sync</button>
       </div>
       <div>
@@ -202,22 +272,21 @@ export interface RuleLookups {
 export function renderRuleItem(
   m: SyncMapping,
   lookups: RuleLookups,
-  variant: "row" | "bento"
+  variant: "row" | "grid",
+  index?: number
 ): string {
   const src = lookups.sourceById.get(m.sourceId);
   const dev = lookups.deviceById.get(m.deviceId);
   const st = lookups.statusById.get(m.deviceId);
-  const cls = variant === "bento" ? "bento-item-row clickable" : "row-card clickable";
-  const iconSize = variant === "bento" ? 19 : 18;
-  const titleStyle = variant === "bento" ? ' style="font-size:1.04rem"' : "";
-  const subStyle = variant === "bento" ? ' style="font-size:0.9rem"' : "";
+  const cls = variant === "grid" ? "grid-row clickable" : "row-card clickable";
 
   return `
     <div class="${cls}" data-action="edit-mapping" data-id="${esc(m.id)}">
-      <div class="squircle">${sourceTypeIcon(src?.type || "", iconSize)}</div>
+      ${fmtIndex(index)}
+      <div class="squircle">${sourceTypeIcon(src?.type || "", 18)}</div>
       <div class="row-card-body">
-        <div class="row-title"${titleStyle}>${esc(src?.name || "Source")} &rarr; ${esc(dev?.name || "Device")}</div>
-        <div class="row-sub"${subStyle}>/${esc(m.targetSubDir || "Root")} · ${esc(structureLabel(m.folderStructure))} · ${esc(scopeSummary(m))}${esc(conversionSummary(m))}${!m.enabled ? " · Paused" : ""}</div>
+        <div class="row-title">${esc(src?.name || "Source")} &rarr; ${esc(dev?.name || "Device")}</div>
+        <div class="row-sub">/${esc(m.targetSubDir || "Root")} · ${esc(structureLabel(m.folderStructure))} · ${esc(scopeSummary(m))}${esc(conversionSummary(m))}${!m.enabled ? " · Paused" : ""}</div>
       </div>
       <button type="button" class="btn-sm" data-action="sync-mapping" data-id="${esc(m.id)}" ${!st?.connected || !m.enabled ? "disabled" : ""}>Sync</button>
     </div>
