@@ -11,8 +11,12 @@
   --bg-dark: #0c0c0c;
   --surface-light: #ffffff;
   --surface-dark: #161616;
+  --surface-raised-light: #f1f1f1;
+  --surface-raised-dark: #1f1f1f;
   --surface-subtle-light: #eeeeee;
   --surface-subtle-dark: #242424;
+  --input-bg-light: #ffffff;
+  --input-bg-dark: #0f0f0f;
   --fg-light: #333333;
   --fg-dark: #d8d8d8;
   --fg-strong-light: #161616;
@@ -79,7 +83,9 @@
 
   --bg: light-dark(var(--bg-light), var(--bg-dark));
   --surface: light-dark(var(--surface-light), var(--surface-dark));
+  --surface-raised: light-dark(var(--surface-raised-light), var(--surface-raised-dark));
   --surface-subtle: light-dark(var(--surface-subtle-light), var(--surface-subtle-dark));
+  --input-bg: light-dark(var(--input-bg-light), var(--input-bg-dark));
   --fg: light-dark(var(--fg-light), var(--fg-dark));
   --fg-strong: light-dark(var(--fg-strong-light), var(--fg-strong-dark));
   --muted: light-dark(var(--muted-light), var(--muted-dark));

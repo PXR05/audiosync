@@ -31,42 +31,46 @@ export function mountDevicePicker(
   let lastAutoFolderName = "";
 
   container.innerHTML = `
-    <div class="stack-md">
-      <div class="stack-sm">
-        <div class="row-between">
+    <div class="dialog-section">
+      <div class="dialog-section-head">
+        <div class="dialog-section-head-left">
           <span class="section-label">Detected drives</span>
-          <button type="button" class="btn-sm" data-dp-rescan>
-            ${icons.refresh(14)}<span>Rescan</span>
-          </button>
+          <span class="pane-count" data-dp-count>${currentState.detected.length}</span>
         </div>
-        <div class="stack-sm" data-dp-drives></div>
+        <button type="button" class="btn-ghost btn-sm" data-dp-rescan>
+          ${icons.refresh(14)}<span>Rescan</span>
+        </button>
       </div>
+      <div data-dp-drives></div>
+    </div>
 
-      <div class="stack-sm">
+    <div class="dialog-section">
+      <div class="dialog-section-head">
         <span class="section-label">Local folder target</span>
-        <div class="inset-card">
-          <div class="field">
-            <label for="dp-folder-path">Target folder</label>
-            <div class="input-group">
-              <input id="dp-folder-path" type="text" readonly placeholder="Choose a folder on this PC..." data-dp-folder-path />
-              <button type="button" class="btn-sm" data-dp-browse>Browse</button>
-            </div>
+      </div>
+      <div class="dialog-band">
+        <div class="field">
+          <label for="dp-folder-path">Target folder</label>
+          <div class="input-group">
+            <input id="dp-folder-path" type="text" readonly placeholder="Choose a folder on this PC..." data-dp-folder-path />
+            <button type="button" class="btn-sm" data-dp-browse>Browse</button>
           </div>
-          <div class="field">
-            <label for="dp-folder-name">Device name</label>
-            <input id="dp-folder-name" type="text" placeholder="e.g. Walkman SD, Backup folder" data-dp-folder-name />
-          </div>
-          <div class="test-banner err" data-dp-error style="display:none"></div>
-          <div class="row-between">
-            <span class="field-hint">Sync music into any folder on your computer.</span>
-            <button type="button" class="btn-primary btn-sm" data-dp-add-folder disabled>Add folder</button>
-          </div>
+        </div>
+        <div class="field">
+          <label for="dp-folder-name">Device name</label>
+          <input id="dp-folder-name" type="text" placeholder="e.g. Walkman SD, Backup folder" data-dp-folder-name />
+        </div>
+        <div class="test-banner err" data-dp-error style="display:none"></div>
+        <div class="row-between">
+          <span class="field-hint">Sync music into any folder on your computer.</span>
+          <button type="button" class="btn-primary btn-sm" data-dp-add-folder disabled>Add folder</button>
         </div>
       </div>
     </div>
   `;
 
   const drivesWrap = container.querySelector<HTMLElement>("[data-dp-drives]")!;
+  const countEl = container.querySelector<HTMLElement>("[data-dp-count]")!;
   const rescanBtn = container.querySelector<HTMLButtonElement>("[data-dp-rescan]")!;
   const pathInput = container.querySelector<HTMLInputElement>("[data-dp-folder-path]")!;
   const nameInput = container.querySelector<HTMLInputElement>("[data-dp-folder-name]")!;
@@ -76,30 +80,31 @@ export function mountDevicePicker(
 
   const renderDrives = () => {
     const detected = currentState.detected;
+    countEl.textContent = String(detected.length);
     if (detected.length === 0) {
       drivesWrap.innerHTML = renderEmptyCard({
-        icon: icons.usb(16),
+        icon: icons.usb(18),
         title: "No USB or SD drives detected",
         message: "Plug in a player or card and it will appear here automatically.",
-        inset: true,
+        pane: true,
       });
       return;
     }
 
-    drivesWrap.innerHTML = detected
-      .map((v) => {
+    drivesWrap.innerHTML = `<div class="grid-list">${detected
+      .map((v, i) => {
         const actionHtml =
           opts.mode === "onboarding"
             ? `<button type="button" class="btn-primary btn-sm" data-dp-pick-vol="${esc(v.mountPath)}" data-dp-pick-label="${esc(v.volumeLabel)}">
                 ${v.registered ? "Select" : "Add & continue"}
               </button>`
             : v.registered
-              ? `<span class="pill ok">Added</span>`
+              ? `<span class="pill ok dialog-row-pill">Added</span>`
               : `<button type="button" class="btn-primary btn-sm" data-dp-pick-vol="${esc(v.mountPath)}" data-dp-pick-label="${esc(v.volumeLabel)}">Add</button>`;
 
-        return renderDetectedVolumeCard(v, actionHtml, "option");
+        return renderDetectedVolumeCard(v, actionHtml, "option", i + 1);
       })
-      .join("");
+      .join("")}</div>`;
 
     drivesWrap.querySelectorAll<HTMLButtonElement>("[data-dp-pick-vol]").forEach((btn) =>
       btn.addEventListener("click", async () => {

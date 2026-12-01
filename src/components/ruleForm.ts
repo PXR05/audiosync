@@ -42,114 +42,124 @@ export function mountRuleForm(opts: RuleFormOptions): RuleFormHandle {
   let activeTab: RuleTab = "destination";
 
   tabsContainer.innerHTML = `
-    <button type="button" class="dialog-tab" role="tab" aria-selected="true" data-rf-tab="destination">Destination</button>
-    <button type="button" class="dialog-tab" role="tab" aria-selected="false" data-rf-tab="content">Content</button>
-    <button type="button" class="dialog-tab" role="tab" aria-selected="false" data-rf-tab="layout">Layout</button>
-    <button type="button" class="dialog-tab" role="tab" aria-selected="false" data-rf-tab="audio">Audio</button>
+    <button type="button" class="dialog-tab" role="tab" aria-selected="true" data-rf-tab="destination"><span class="dialog-tab-idx">01</span><span>Destination</span></button>
+    <button type="button" class="dialog-tab" role="tab" aria-selected="false" data-rf-tab="content"><span class="dialog-tab-idx">02</span><span>Content</span></button>
+    <button type="button" class="dialog-tab" role="tab" aria-selected="false" data-rf-tab="layout"><span class="dialog-tab-idx">03</span><span>Layout</span></button>
+    <button type="button" class="dialog-tab" role="tab" aria-selected="false" data-rf-tab="audio"><span class="dialog-tab-idx">04</span><span>Audio</span></button>
   `;
 
   bodyContainer.innerHTML = `
-    <div data-rf-panel="destination" class="stack-md">
-      <div class="field-row">
-        <div class="field">
-          <label for="rf-source">Music source</label>
-          <select id="rf-source" name="sourceId" required autofocus>
-            ${sources.map((s) => `<option value="${esc(s.id)}" ${s.id === selectedSourceId ? "selected" : ""}>${esc(s.name)}</option>`).join("")}
-          </select>
+    <div data-rf-panel="destination" class="dialog-section">
+      <div class="dialog-band">
+        <div class="field-row">
+          <div class="field">
+            <label for="rf-source">Music source</label>
+            <select id="rf-source" name="sourceId" required autofocus>
+              ${sources.map((s) => `<option value="${esc(s.id)}" ${s.id === selectedSourceId ? "selected" : ""}>${esc(s.name)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="field">
+            <label for="rf-device">Target device</label>
+            <select id="rf-device" name="deviceId" required>
+              ${devices.map((d) => `<option value="${esc(d.id)}" ${d.id === selectedDeviceId ? "selected" : ""}>${esc(d.name)}</option>`).join("")}
+            </select>
+          </div>
         </div>
-        <div class="field">
-          <label for="rf-device">Target device</label>
-          <select id="rf-device" name="deviceId" required>
-            ${devices.map((d) => `<option value="${esc(d.id)}" ${d.id === selectedDeviceId ? "selected" : ""}>${esc(d.name)}</option>`).join("")}
-          </select>
-        </div>
-      </div>
 
-      <div class="field">
-        <label for="rf-subdir">Target folder on device</label>
-        <div class="input-group">
-          <input id="rf-subdir" name="targetSubDir" type="text" value="${esc(existing?.targetSubDir ?? "Music")}" placeholder="Music (leave blank for root)" />
-          <button type="button" class="btn-sm" data-rf-browse-target>Browse</button>
+        <div class="field">
+          <label for="rf-subdir">Target folder on device</label>
+          <div class="input-group">
+            <input id="rf-subdir" name="targetSubDir" type="text" value="${esc(existing?.targetSubDir ?? "Music")}" placeholder="Music (leave blank for root)" />
+            <button type="button" class="btn-sm" data-rf-browse-target>Browse</button>
+          </div>
+          <span class="field-hint">Multiple sources can safely share the same folder.</span>
         </div>
-        <span class="field-hint">Multiple sources can safely share the same folder.</span>
       </div>
 
       ${
         showEnabledToggle
-          ? renderSwitchRow({
-              name: "enabled",
-              title: "Rule enabled",
-              checked: existing?.enabled ?? true,
-              compact: true,
-              smallTitle: true,
-            })
+          ? `<div class="dialog-band switches">
+              ${renderSwitchRow({
+                name: "enabled",
+                title: "Rule enabled",
+                checked: existing?.enabled ?? true,
+                smallTitle: true,
+              })}
+            </div>`
           : ""
       }
     </div>
 
-    <div data-rf-panel="content" style="display:none">
+    <div data-rf-panel="content" class="dialog-section" style="display:none">
       <div data-rf-scope-mount></div>
     </div>
 
-    <div data-rf-panel="layout" class="stack-md" style="display:none">
-      <div class="field">
-        <label for="rf-mode">Sync mode</label>
-        <select id="rf-mode" name="syncMode">
-          <option value="mirror" ${(existing?.syncMode || "mirror") === "mirror" ? "selected" : ""}>Mirror (remove deleted tracks)</option>
-          <option value="additive" ${existing?.syncMode === "additive" ? "selected" : ""}>Keep all (never delete)</option>
-        </select>
+    <div data-rf-panel="layout" class="dialog-section" style="display:none">
+      <div class="dialog-band">
+        <div class="field">
+          <label for="rf-mode">Sync mode</label>
+          <select id="rf-mode" name="syncMode">
+            <option value="mirror" ${(existing?.syncMode || "mirror") === "mirror" ? "selected" : ""}>Mirror (remove deleted tracks)</option>
+            <option value="additive" ${existing?.syncMode === "additive" ? "selected" : ""}>Keep all (never delete)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="rf-struct">Folder layout</label>
+          <select id="rf-struct" name="folderStructure">
+            <option value="preserve" ${(existing?.folderStructure || "preserve") === "preserve" ? "selected" : ""}>Preserve source layout</option>
+            <option value="album-track" ${existing?.folderStructure === "album-track" ? "selected" : ""}>Album / ###.  Artist - Title</option>
+            <option value="playlist-track" ${existing?.folderStructure === "playlist-track" ? "selected" : ""}>Playlist / ###.  Artist - Title</option>
+            <option value="artist-album" ${existing?.folderStructure === "artist-album" ? "selected" : ""}>Artist / Album / ###.  Artist - Title</option>
+            <option value="flat" ${existing?.folderStructure === "flat" ? "selected" : ""}>Flat (###.  Artist - Title)</option>
+          </select>
+        </div>
       </div>
-      <div class="field">
-        <label for="rf-struct">Folder layout</label>
-        <select id="rf-struct" name="folderStructure">
-          <option value="preserve" ${(existing?.folderStructure || "preserve") === "preserve" ? "selected" : ""}>Preserve source layout</option>
-          <option value="album-track" ${existing?.folderStructure === "album-track" ? "selected" : ""}>Album / ###.  Artist - Title</option>
-          <option value="playlist-track" ${existing?.folderStructure === "playlist-track" ? "selected" : ""}>Playlist / ###.  Artist - Title</option>
-          <option value="artist-album" ${existing?.folderStructure === "artist-album" ? "selected" : ""}>Artist / Album / ###.  Artist - Title</option>
-          <option value="flat" ${existing?.folderStructure === "flat" ? "selected" : ""}>Flat (###.  Artist - Title)</option>
-        </select>
-      </div>
-      <div class="inset-card" style="gap:4px">
-        <span class="row-sub">Example output path</span>
+      <div class="dialog-kv">
+        <span class="section-label">Example output path</span>
         <span class="mono" data-rf-layout-example style="color:var(--fg-strong)">Music/Beyond/001.  higma - See you.flac</span>
       </div>
     </div>
 
-    <div data-rf-panel="audio" class="stack-md" style="display:none">
-      <div class="field">
-        <label for="rf-conv-fmt">Convert audio during sync</label>
-        <select id="rf-conv-fmt" name="convertFormat">
-          <option value="" ${!existing?.convertFormat ? "selected" : ""}>Keep original format</option>
-          <option value="mp3" ${existing?.convertFormat === "mp3" ? "selected" : ""}>MP3</option>
-          <option value="opus" ${existing?.convertFormat === "opus" ? "selected" : ""}>Opus</option>
-          <option value="m4a" ${existing?.convertFormat === "m4a" ? "selected" : ""}>AAC (M4A)</option>
-          <option value="flac" ${existing?.convertFormat === "flac" ? "selected" : ""}>FLAC (Lossless)</option>
-          <option value="ogg" ${existing?.convertFormat === "ogg" ? "selected" : ""}>OGG Vorbis</option>
-          <option value="wav" ${existing?.convertFormat === "wav" ? "selected" : ""}>WAV (PCM)</option>
-        </select>
+    <div data-rf-panel="audio" class="dialog-section" style="display:none">
+      <div class="dialog-band">
+        <div class="field">
+          <label for="rf-conv-fmt">Convert audio during sync</label>
+          <select id="rf-conv-fmt" name="convertFormat">
+            <option value="" ${!existing?.convertFormat ? "selected" : ""}>Keep original format</option>
+            <option value="mp3" ${existing?.convertFormat === "mp3" ? "selected" : ""}>MP3</option>
+            <option value="opus" ${existing?.convertFormat === "opus" ? "selected" : ""}>Opus</option>
+            <option value="m4a" ${existing?.convertFormat === "m4a" ? "selected" : ""}>AAC (M4A)</option>
+            <option value="flac" ${existing?.convertFormat === "flac" ? "selected" : ""}>FLAC (Lossless)</option>
+            <option value="ogg" ${existing?.convertFormat === "ogg" ? "selected" : ""}>OGG Vorbis</option>
+            <option value="wav" ${existing?.convertFormat === "wav" ? "selected" : ""}>WAV (PCM)</option>
+          </select>
+        </div>
+
+        <div class="field" data-rf-bitrate-wrap style="display:none">
+          <label for="rf-conv-bitrate">Target bitrate</label>
+          <select id="rf-conv-bitrate" name="convertBitrate">
+            <option value="128" ${existing?.convertBitrate === 128 ? "selected" : ""}>128 kbps</option>
+            <option value="192" ${existing?.convertBitrate === 192 ? "selected" : ""}>192 kbps</option>
+            <option value="256" ${existing?.convertBitrate === 256 ? "selected" : ""}>256 kbps</option>
+            <option value="320" ${!existing?.convertBitrate || existing?.convertBitrate === 320 ? "selected" : ""}>320 kbps</option>
+          </select>
+        </div>
       </div>
 
-      <div class="field" data-rf-bitrate-wrap style="display:none">
-        <label for="rf-conv-bitrate">Target bitrate</label>
-        <select id="rf-conv-bitrate" name="convertBitrate">
-          <option value="128" ${existing?.convertBitrate === 128 ? "selected" : ""}>128 kbps</option>
-          <option value="192" ${existing?.convertBitrate === 192 ? "selected" : ""}>192 kbps</option>
-          <option value="256" ${existing?.convertBitrate === 256 ? "selected" : ""}>256 kbps</option>
-          <option value="320" ${!existing?.convertBitrate || existing?.convertBitrate === 320 ? "selected" : ""}>320 kbps</option>
-        </select>
+      <div class="dialog-band switches" data-rf-skip-match-wrap style="display:none">
+        ${renderSwitchRow({
+          name: "convertSkipMatching",
+          title: "Skip if already in target format",
+          desc: "Copy directly without re-encoding matching files.",
+          checked: existing?.convertSkipMatching ?? true,
+          smallTitle: true,
+        })}
       </div>
 
-      ${renderSwitchRow({
-        name: "convertSkipMatching",
-        title: "Skip if already in target format",
-        desc: "Copy directly without re-encoding matching files.",
-        checked: existing?.convertSkipMatching ?? true,
-        compact: true,
-        smallTitle: true,
-        extraAttrs: 'data-rf-skip-match-wrap style="display:none"',
-      })}
-
-      <div class="row-sub" data-rf-ffmpeg-status>Checking FFmpeg availability...</div>
+      <div class="dialog-kv">
+        <span class="section-label">Encoder</span>
+        <div class="row-sub" data-rf-ffmpeg-status>Checking FFmpeg availability...</div>
+      </div>
     </div>
   `;
 

@@ -1,7 +1,7 @@
 import { SyncService, type DeviceStatus } from "../mygo";
 import { bindDialogClose, createDialog, renderDialogHead } from "../lib/dialog";
-import { esc, fmtBytes } from "../lib/format";
-import { renderSwitchRow } from "../lib/ui";
+import { esc, fmtBytes, storageUsagePct } from "../lib/format";
+import { renderProgressBar, renderSwitchRow } from "../lib/ui";
 
 export function openDeviceDialog(
   st: DeviceStatus,
@@ -13,36 +13,48 @@ export function openDeviceDialog(
   });
 
   const { device, connected, mountPath, totalBytes, freeBytes } = st;
+  const pct = storageUsagePct(totalBytes, freeBytes);
 
   dialog.innerHTML = `
     ${renderDialogHead("device-dialog-title", "Device settings")}
-    <form id="device-form">
+    <form id="device-form" class="dialog-form">
       <div class="dialog-body">
-        <div class="field">
-          <label for="dev-name">Device name</label>
-          <input id="dev-name" name="name" type="text" required autofocus value="${esc(device.name)}" />
-        </div>
-        <div class="inset-card" style="gap:4px">
-          <span class="row-sub">Location &amp; storage</span>
-          <span class="mono" style="color:var(--fg-strong)">
-            ${esc(mountPath || device.customPath || device.lastMountPath || "Offline")}
-            ${device.volumeSerial ? ` · Serial ${esc(device.volumeSerial)}` : ""}
-            ${totalBytes > 0 ? ` · ${fmtBytes(freeBytes)} free of ${fmtBytes(totalBytes)}` : ""}
-          </span>
-        </div>
-        ${renderSwitchRow({
-          name: "autoSync",
-          title: "Auto-sync when attached",
-          desc: "Automatically sync enabled rules when plugged in.",
-          checked: device.autoSync,
-          compact: true,
-          smallTitle: true,
-        })}
+        <section class="dialog-section">
+          <div class="dialog-section-head">
+            <span class="section-label">Location &amp; storage</span>
+            <span class="pill ${connected ? "ok" : ""}">${connected ? "Online" : "Offline"}</span>
+          </div>
+          <div class="dialog-kv">
+            <span class="mono" style="color:var(--fg-strong)">
+              ${esc(mountPath || device.customPath || device.lastMountPath || "Offline")}
+              ${device.volumeSerial ? ` · Serial ${esc(device.volumeSerial)}` : ""}
+              ${totalBytes > 0 ? ` · ${fmtBytes(freeBytes)} free of ${fmtBytes(totalBytes)}` : ""}
+            </span>
+            ${totalBytes > 0 ? renderProgressBar(pct, "ok") : ""}
+          </div>
+        </section>
+
+        <section class="dialog-section">
+          <div class="dialog-band">
+            <div class="field">
+              <label for="dev-name">Device name</label>
+              <input id="dev-name" name="name" type="text" required autofocus value="${esc(device.name)}" />
+            </div>
+          </div>
+          <div class="dialog-band switches">
+            ${renderSwitchRow({
+              name: "autoSync",
+              title: "Auto-sync when attached",
+              desc: "Automatically sync enabled rules when plugged in.",
+              checked: device.autoSync,
+              smallTitle: true,
+            })}
+          </div>
+        </section>
       </div>
       <div class="dialog-foot">
-        <button type="button" class="btn-ghost btn-sm btn-danger" id="btn-remove-dev" style="margin-right:auto">Remove</button>
+        <button type="button" class="btn-danger btn-sm dialog-foot-lead" id="btn-remove-dev">Remove</button>
         ${connected ? `<button type="button" class="btn-sm" id="btn-sync-dev-modal">Sync now</button>` : ""}
-        <button type="button" class="btn-ghost btn-sm" data-close>Cancel</button>
         <button type="submit" class="btn-primary btn-sm">Save</button>
       </div>
     </form>

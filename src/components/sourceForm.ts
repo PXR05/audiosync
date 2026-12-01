@@ -76,8 +76,11 @@ export function mountSourceForm(container: HTMLElement, opts: SourceFormOptions)
   const defaultNameFor = (t: SourceType): string =>
     SOURCE_OPTIONS.find((x) => x.type === t)?.title || "Music source";
 
+  const descFor = (t: SourceType): string =>
+    SOURCE_OPTIONS.find((x) => x.type === t)?.desc || "";
+
   container.innerHTML = `
-    <div class="stack-md">
+    <div class="dialog-section">
       ${
         existing
           ? ""
@@ -87,33 +90,36 @@ export function mountSourceForm(container: HTMLElement, opts: SourceFormOptions)
                 <button type="button" class="select-tile ${currentType === o.type ? "selected" : ""}" data-sf-type="${o.type}">
                   <div class="squircle sm">${sourceTypeIcon(o.type, 15)}</div>
                   <span class="select-tile-title">${o.title}</span>
-                  ${showDescriptions ? `<span class="select-tile-desc">${o.desc}</span>` : ""}
                 </button>
               `
               ).join("")}
-            </div>`
+            </div>
+            ${showDescriptions ? `<div class="select-tile-desc-bar" data-sf-type-desc>${esc(descFor(currentType))}</div>` : ""}`
       }
 
-      <div class="field">
-        <label for="sf-name">Friendly name</label>
-        <input id="sf-name" name="name" type="text" required autofocus value="${esc(existing ? existing.name : defaultNameFor(currentType))}" placeholder="e.g. Home Navidrome / Lossless folder" />
-        <span class="error-msg">Please enter a source name.</span>
+      <div class="dialog-band">
+        <div class="field">
+          <label for="sf-name">Friendly name</label>
+          <input id="sf-name" name="name" type="text" required autofocus value="${esc(existing ? existing.name : defaultNameFor(currentType))}" placeholder="e.g. Home Navidrome / Lossless folder" />
+          <span class="error-msg">Please enter a source name.</span>
+        </div>
       </div>
 
       ${
         showEnabledToggle
-          ? renderSwitchRow({
-              name: "enabled",
-              title: "Source enabled",
-              checked: existing?.enabled ?? true,
-              compact: true,
-              smallTitle: true,
-            })
+          ? `<div class="dialog-band switches">
+              ${renderSwitchRow({
+                name: "enabled",
+                title: "Source enabled",
+                checked: existing?.enabled ?? true,
+                smallTitle: true,
+              })}
+            </div>`
           : ""
       }
 
-      <div data-sf-fields class="stack-sm"></div>
-      <div data-sf-test-banner class="test-banner" style="display:none"></div>
+      <div data-sf-fields></div>
+      <div data-sf-test-banner class="test-banner flush" style="display:none"></div>
     </div>
   `;
 
@@ -200,7 +206,7 @@ export function mountSourceForm(container: HTMLElement, opts: SourceFormOptions)
       const sel = typeFields.querySelector<HTMLSelectElement>(selectSelector);
       if (!sel) return;
       testBanner.style.display = "block";
-      testBanner.className = "test-banner";
+      testBanner.className = "test-banner flush";
       testBanner.textContent = "Loading playlists...";
       try {
         playlists = await SyncService.fetchSourcePlaylists(buildSource());
@@ -213,10 +219,10 @@ export function mountSourceForm(container: HTMLElement, opts: SourceFormOptions)
                 `<option value="${esc(p.id)}" ${p.id === current ? "selected" : ""}>${esc(p.name)} (${p.count})</option>`
             )
             .join("");
-        testBanner.className = "test-banner ok";
+        testBanner.className = "test-banner flush ok";
         testBanner.textContent = `Loaded ${playlists.length} playlist(s).`;
       } catch (e) {
-        testBanner.className = "test-banner err";
+        testBanner.className = "test-banner flush err";
         testBanner.textContent = String(e);
       }
     });
@@ -227,15 +233,17 @@ export function mountSourceForm(container: HTMLElement, opts: SourceFormOptions)
     if (t === "local") {
       const c = existing?.local;
       typeFields.innerHTML = `
-        <div class="field">
-          <label for="sf-local-path">Directory path</label>
-          <div class="input-group">
-            <input id="sf-local-path" name="localPath" type="text" required value="${esc(c?.path || "")}" placeholder="C:\\Music\\FLAC" />
-            <button type="button" class="btn-sm" data-sf-browse-local>Browse</button>
+        <div class="dialog-band">
+          <div class="field">
+            <label for="sf-local-path">Directory path</label>
+            <div class="input-group">
+              <input id="sf-local-path" name="localPath" type="text" required value="${esc(c?.path || "")}" placeholder="C:\\Music\\FLAC" />
+              <button type="button" class="btn-sm" data-sf-browse-local>Browse</button>
+            </div>
+            <span class="error-msg">Folder path is required.</span>
           </div>
-          <span class="error-msg">Folder path is required.</span>
         </div>
-        <div class="inset-card tight">
+        <div class="dialog-band switches">
           ${renderSwitchRow({ name: "recursive", title: "Include subfolders", checked: c?.recursive ?? true, smallTitle: true })}
           ${renderSwitchRow({ name: "audioOnly", title: "Audio files only", checked: c?.audioOnly ?? true, smallTitle: true })}
           ${renderSwitchRow({ name: "includeSidecars", title: "Include .lrc lyrics &amp; cover art", checked: Boolean(c?.includeSidecars), smallTitle: true })}
@@ -251,50 +259,54 @@ export function mountSourceForm(container: HTMLElement, opts: SourceFormOptions)
     } else if (t === "audiostream") {
       const c = existing?.audiostream;
       typeFields.innerHTML = `
-        <div class="field">
-          <label for="sf-as-url">AudioStream server URL</label>
-          <input id="sf-as-url" name="asUrl" type="url" required value="${esc(c?.baseUrl || "http://localhost:3000")}" placeholder="http://localhost:3000" />
+        <div class="dialog-band">
+          <div class="field">
+            <label for="sf-as-url">AudioStream server URL</label>
+            <input id="sf-as-url" name="asUrl" type="url" required value="${esc(c?.baseUrl || "http://localhost:3000")}" placeholder="http://localhost:3000" />
+          </div>
+          ${renderCredFields({
+            prefix: "as",
+            userName: "asUser",
+            passName: "asPass",
+            userVal: c?.username || "",
+            passVal: c?.password || "",
+            required: true,
+          })}
+          ${renderPlaylistField({
+            id: "sf-as-playlist",
+            name: "asPlaylist",
+            emptyLabel: "All library tracks",
+            playlistId: c?.playlistId,
+            playlistName: c?.playlistName,
+          })}
         </div>
-        ${renderCredFields({
-          prefix: "as",
-          userName: "asUser",
-          passName: "asPass",
-          userVal: c?.username || "",
-          passVal: c?.password || "",
-          required: true,
-        })}
-        ${renderPlaylistField({
-          id: "sf-as-playlist",
-          name: "asPlaylist",
-          emptyLabel: "All library tracks",
-          playlistId: c?.playlistId,
-          playlistName: c?.playlistName,
-        })}
       `;
       bindPlaylistFetcher("#sf-as-playlist");
     } else if (t === "subsonic") {
       const c = existing?.subsonic;
       typeFields.innerHTML = `
-        <div class="field">
-          <label for="sf-sub-url">Server URL (Navidrome / OpenSubsonic)</label>
-          <input id="sf-sub-url" name="subUrl" type="url" required value="${esc(c?.baseUrl || "")}" placeholder="https://music.example.com" />
+        <div class="dialog-band">
+          <div class="field">
+            <label for="sf-sub-url">Server URL (Navidrome / OpenSubsonic)</label>
+            <input id="sf-sub-url" name="subUrl" type="url" required value="${esc(c?.baseUrl || "")}" placeholder="https://music.example.com" />
+          </div>
+          ${renderCredFields({
+            prefix: "sub",
+            userName: "subUser",
+            passName: "subPass",
+            userVal: c?.username || "",
+            passVal: c?.password || "",
+            required: true,
+          })}
+          ${renderPlaylistField({
+            id: "sf-sub-playlist",
+            name: "subPlaylist",
+            emptyLabel: "All library tracks",
+            playlistId: c?.playlistId,
+            playlistName: c?.playlistName,
+          })}
         </div>
-        ${renderCredFields({
-          prefix: "sub",
-          userName: "subUser",
-          passName: "subPass",
-          userVal: c?.username || "",
-          passVal: c?.password || "",
-          required: true,
-        })}
-        ${renderPlaylistField({
-          id: "sf-sub-playlist",
-          name: "subPlaylist",
-          emptyLabel: "All library tracks",
-          playlistId: c?.playlistId,
-          playlistName: c?.playlistName,
-        })}
-        <div class="inset-card tight">
+        <div class="dialog-band switches">
           ${renderSwitchRow({ name: "legacyAuth", title: "Legacy hex password auth", checked: Boolean(c?.legacyAuth), smallTitle: true })}
           ${renderSwitchRow({ name: "useStreamFallback", title: "Fallback to stream.view", checked: c?.useStreamFallback ?? true, smallTitle: true })}
         </div>
@@ -303,51 +315,55 @@ export function mountSourceForm(container: HTMLElement, opts: SourceFormOptions)
     } else if (t === "jellyfin") {
       const c = existing?.jellyfin;
       typeFields.innerHTML = `
-        <div class="field">
-          <label for="sf-jf-url">Jellyfin server URL</label>
-          <input id="sf-jf-url" name="jfUrl" type="url" required value="${esc(c?.baseUrl || "")}" placeholder="http://localhost:8096" />
+        <div class="dialog-band">
+          <div class="field">
+            <label for="sf-jf-url">Jellyfin server URL</label>
+            <input id="sf-jf-url" name="jfUrl" type="url" required value="${esc(c?.baseUrl || "")}" placeholder="http://localhost:8096" />
+          </div>
+          <div class="field">
+            <label for="sf-jf-key">API key (recommended) or username &amp; password</label>
+            <input id="sf-jf-key" name="jfKey" type="password" value="${esc(c?.apiKey || "")}" placeholder="Optional if using username/password" />
+          </div>
+          ${renderCredFields({
+            prefix: "jf",
+            userName: "jfUser",
+            passName: "jfPass",
+            userVal: c?.username || "",
+            passVal: c?.password || "",
+            required: false,
+          })}
+          ${renderPlaylistField({
+            id: "sf-jf-playlist",
+            name: "jfPlaylist",
+            emptyLabel: "All audio tracks",
+            playlistId: c?.playlistId,
+            playlistName: c?.playlistName,
+          })}
         </div>
-        <div class="field">
-          <label for="sf-jf-key">API key (recommended) or username &amp; password</label>
-          <input id="sf-jf-key" name="jfKey" type="password" value="${esc(c?.apiKey || "")}" placeholder="Optional if using username/password" />
-        </div>
-        ${renderCredFields({
-          prefix: "jf",
-          userName: "jfUser",
-          passName: "jfPass",
-          userVal: c?.username || "",
-          passVal: c?.password || "",
-          required: false,
-        })}
-        ${renderPlaylistField({
-          id: "sf-jf-playlist",
-          name: "jfPlaylist",
-          emptyLabel: "All audio tracks",
-          playlistId: c?.playlistId,
-          playlistName: c?.playlistName,
-        })}
       `;
       bindPlaylistFetcher("#sf-jf-playlist");
     } else if (t === "smb") {
       const c = existing?.smb;
       typeFields.innerHTML = `
-        <div class="field-row">
-          <div class="field"><label for="sf-smb-host">Host / IP</label><input id="sf-smb-host" name="smbHost" type="text" required value="${esc(c?.host || "")}" placeholder="192.168.1.50" /></div>
-          <div class="field"><label for="sf-smb-port">Port</label><input id="sf-smb-port" name="smbPort" type="number" min="1" max="65535" value="${c?.port || 445}" /></div>
+        <div class="dialog-band">
+          <div class="field-row">
+            <div class="field"><label for="sf-smb-host">Host / IP</label><input id="sf-smb-host" name="smbHost" type="text" required value="${esc(c?.host || "")}" placeholder="192.168.1.50" /></div>
+            <div class="field"><label for="sf-smb-port">Port</label><input id="sf-smb-port" name="smbPort" type="number" min="1" max="65535" value="${c?.port || 445}" /></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label for="sf-smb-share">Share name</label><input id="sf-smb-share" name="smbShare" type="text" required value="${esc(c?.share || "")}" placeholder="music" /></div>
+            <div class="field"><label for="sf-smb-sub">Subfolder (optional)</label><input id="sf-smb-sub" name="smbSub" type="text" value="${esc(c?.subPath || "")}" placeholder="Lossless" /></div>
+          </div>
+          ${renderCredFields({
+            prefix: "smb",
+            userName: "smbUser",
+            passName: "smbPass",
+            userVal: c?.username || "",
+            passVal: c?.password || "",
+            required: false,
+          })}
         </div>
-        <div class="field-row">
-          <div class="field"><label for="sf-smb-share">Share name</label><input id="sf-smb-share" name="smbShare" type="text" required value="${esc(c?.share || "")}" placeholder="music" /></div>
-          <div class="field"><label for="sf-smb-sub">Subfolder (optional)</label><input id="sf-smb-sub" name="smbSub" type="text" value="${esc(c?.subPath || "")}" placeholder="Lossless" /></div>
-        </div>
-        ${renderCredFields({
-          prefix: "smb",
-          userName: "smbUser",
-          passName: "smbPass",
-          userVal: c?.username || "",
-          passVal: c?.password || "",
-          required: false,
-        })}
-        <div class="inset-card tight">
+        <div class="dialog-band switches">
           ${renderSwitchRow({ name: "smbAudioOnly", title: "Audio files only", checked: c?.audioOnly ?? true, smallTitle: true })}
           ${renderSwitchRow({ name: "smbSidecars", title: "Include .lrc lyrics &amp; cover art", checked: Boolean(c?.includeSidecars), smallTitle: true })}
         </div>
@@ -365,6 +381,8 @@ export function mountSourceForm(container: HTMLElement, opts: SourceFormOptions)
       container.querySelectorAll("[data-sf-type]").forEach((b) => {
         b.classList.toggle("selected", b === btn);
       });
+      const descEl = container.querySelector<HTMLElement>("[data-sf-type-desc]");
+      if (descEl) descEl.textContent = descFor(currentType);
       if (!nameDirty) {
         nameInput.value = defaultNameFor(currentType);
       }
@@ -374,14 +392,14 @@ export function mountSourceForm(container: HTMLElement, opts: SourceFormOptions)
 
   const testConnection = async () => {
     testBanner.style.display = "block";
-    testBanner.className = "test-banner";
+    testBanner.className = "test-banner flush";
     testBanner.textContent = "Testing connection...";
     try {
       const res = await SyncService.testSource(buildSource());
-      testBanner.className = `test-banner ${res.ok ? "ok" : "err"}`;
+      testBanner.className = `test-banner flush ${res.ok ? "ok" : "err"}`;
       testBanner.textContent = res.message;
     } catch (e) {
-      testBanner.className = "test-banner err";
+      testBanner.className = "test-banner flush err";
       testBanner.textContent = String(e);
     }
   };

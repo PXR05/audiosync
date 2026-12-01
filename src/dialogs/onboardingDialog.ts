@@ -41,9 +41,12 @@ export function openOnboardingWizard(
   };
 
   const renderDots = () =>
-    `<div class="step-dots">${[0, 1, 2, 3]
-      .map((i) => `<span class="step-dot ${i === step ? "active" : i < step ? "done" : ""}"></span>`)
-      .join("")}</div>`;
+    `<div class="step-indicator">
+      <span class="pane-count">0${step + 1}/04</span>
+      <div class="step-dots">${[0, 1, 2, 3]
+        .map((i) => `<span class="step-dot ${i === step ? "active" : i < step ? "done" : ""}"></span>`)
+        .join("")}</div>
+    </div>`;
 
   const bindWizardClose = () => {
     dialog.querySelector("[data-close]")?.addEventListener("click", () => void completeAndClose());
@@ -66,18 +69,27 @@ export function openOnboardingWizard(
           </div>
           <div class="wizard-preview-grid">
             <div class="wizard-preview-card">
-              <div class="squircle sm">${icons.sources(16)}</div>
-              <div class="row-title" style="font-size:0.94rem">1. Connect music</div>
+              <div class="row-between">
+                <span class="row-idx">01</span>
+                <div class="squircle sm">${icons.sources(16)}</div>
+              </div>
+              <div class="row-title" style="font-size:0.92rem">Connect music</div>
               <div class="row-sub">AudioStream, Navidrome, Jellyfin, SMB, or local folders.</div>
             </div>
             <div class="wizard-preview-card">
-              <div class="squircle sm ok">${icons.devices(16)}</div>
-              <div class="row-title" style="font-size:0.94rem">2. Pick device</div>
+              <div class="row-between">
+                <span class="row-idx">02</span>
+                <div class="squircle sm ok">${icons.devices(16)}</div>
+              </div>
+              <div class="row-title" style="font-size:0.92rem">Pick device</div>
               <div class="row-sub">Auto-detects USB &amp; SD drives on plug-in.</div>
             </div>
             <div class="wizard-preview-card">
-              <div class="squircle sm">${icons.mappings(16)}</div>
-              <div class="row-title" style="font-size:0.94rem">3. Create rule</div>
+              <div class="row-between">
+                <span class="row-idx">03</span>
+                <div class="squircle sm">${icons.mappings(16)}</div>
+              </div>
+              <div class="row-title" style="font-size:0.92rem">Create rule</div>
               <div class="row-sub">Pick scope, folder layout, and optional audio conversion.</div>
             </div>
           </div>
@@ -103,7 +115,7 @@ export function openOnboardingWizard(
         <form id="ob-source-form" class="dialog-form">
           <div class="dialog-body" id="ob-source-mount"></div>
           <div class="dialog-foot">
-            <button type="button" class="btn-ghost btn-sm" id="ob-back">Back</button>
+            <button type="button" class="btn-ghost btn-sm dialog-foot-lead" id="ob-back">Back</button>
             <button type="button" class="btn-sm" id="ob-test">Test</button>
             <button type="button" class="btn-ghost btn-sm" id="ob-skip-step">Skip</button>
             <button type="submit" class="btn-primary btn-sm">Save &amp; continue</button>
@@ -144,7 +156,7 @@ export function openOnboardingWizard(
         ${renderDialogHead("onboarding-title", "Step 2 · Choose target device", renderDots())}
         <div class="dialog-body" id="ob-device-mount"></div>
         <div class="dialog-foot">
-          <button type="button" class="btn-ghost btn-sm" id="ob-back">Back</button>
+          <button type="button" class="btn-ghost btn-sm dialog-foot-lead" id="ob-back">Back</button>
           <button type="button" class="btn-ghost btn-sm" id="ob-later">Plug in later</button>
         </div>
       `;
@@ -186,22 +198,27 @@ export function openOnboardingWizard(
       <form id="ob-finish-form" class="dialog-form">
         <div class="dialog-body">
           <div id="ob-rule-mount"></div>
-          <div class="inset-card tight">
-            ${renderSwitchRow({
-              name: "autoSyncOnAttach",
-              title: "Auto-sync when plugged in",
-              desc: "Start syncing automatically when a registered drive attaches.",
-              checked: state.config.settings.autoSyncOnAttach,
-              smallTitle: true,
-            })}
-            ${renderSwitchRow({
-              name: "minimizeToTray",
-              title: "Minimize to tray when closed",
-              desc: "Keep AudioSync running quietly in the background.",
-              checked: state.config.settings.minimizeToTray,
-              smallTitle: true,
-            })}
-          </div>
+          <section class="dialog-section">
+            <div class="dialog-section-head">
+              <span class="section-label">Preferences</span>
+            </div>
+            <div class="dialog-band switches">
+              ${renderSwitchRow({
+                name: "autoSyncOnAttach",
+                title: "Auto-sync when plugged in",
+                desc: "Start syncing automatically when a registered drive attaches.",
+                checked: state.config.settings.autoSyncOnAttach,
+                smallTitle: true,
+              })}
+              ${renderSwitchRow({
+                name: "minimizeToTray",
+                title: "Minimize to tray when closed",
+                desc: "Keep AudioSync running quietly in the background.",
+                checked: state.config.settings.minimizeToTray,
+                smallTitle: true,
+              })}
+            </div>
+          </section>
         </div>
         <div class="dialog-foot" id="ob-step3-foot"></div>
       </form>
@@ -215,7 +232,7 @@ export function openOnboardingWizard(
     const renderStep3Footer = (devId: string) => {
       const devOnline = canLink && isDevOnline(devId);
       footEl.innerHTML = `
-        <button type="button" class="btn-ghost btn-sm" id="ob-back">Back</button>
+        <button type="button" class="btn-ghost btn-sm dialog-foot-lead" id="ob-back">Back</button>
         ${devOnline
           ? `<button type="button" class="btn-soft btn-sm" id="ob-finish-only">Finish</button>
                <button type="submit" class="btn-primary btn-sm">Finish &amp; sync now</button>`
@@ -241,10 +258,12 @@ export function openOnboardingWizard(
       });
     } else {
       ruleMount.innerHTML = `
-        <div class="inset-card" style="gap:4px">
-          <div class="row-title" style="font-size:0.98rem">Almost ready</div>
-          <div class="row-sub" style="white-space:normal">You can create a sync rule anytime from the Rules page once you have both a source and a device.</div>
-        </div>
+        <section class="dialog-section">
+          <div class="dialog-kv">
+            <div class="row-title" style="font-size:0.94rem">Almost ready</div>
+            <div class="row-sub" style="white-space:normal">You can create a sync rule anytime from the Rules page once you have both a source and a device.</div>
+          </div>
+        </section>
       `;
     }
 

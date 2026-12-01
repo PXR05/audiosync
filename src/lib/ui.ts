@@ -166,7 +166,8 @@ export function bindSourceItemEvents(
 export function renderDetectedVolumeCard(
   v: DetectedVolume,
   actionHtml: string,
-  variant: "row" | "option"
+  variant: "row" | "option",
+  index?: number
 ): string {
   const pct = storageUsagePct(v.totalBytes, v.freeBytes);
   if (variant === "row") {
@@ -183,18 +184,15 @@ export function renderDetectedVolumeCard(
   }
 
   return `
-    <div class="device-option-card">
-      <div class="row-between">
-        <div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1">
-          <div class="squircle sm ok">${icons.usb(16)}</div>
-          <div class="row-card-body">
-            <div class="row-title">${esc(v.volumeLabel || "Removable drive")} (${esc(v.mountPath)})</div>
-            <div class="row-sub">${esc(v.busType)} · ${fmtBytes(v.freeBytes)} free of ${fmtBytes(v.totalBytes)}</div>
-          </div>
-        </div>
-        ${actionHtml}
+    <div class="grid-row drive-grid-row">
+      ${fmtIndex(index)}
+      <div class="squircle sm ok">${icons.usb(16)}</div>
+      <div class="row-card-body">
+        <div class="row-title">${esc(v.volumeLabel || "Removable drive")} (${esc(v.mountPath)})</div>
+        <div class="row-sub">${esc(v.busType)} · ${fmtBytes(v.freeBytes)} free of ${fmtBytes(v.totalBytes)}</div>
+        ${v.totalBytes > 0 ? renderProgressBar(pct, "ok") : ""}
       </div>
-      ${v.totalBytes > 0 ? renderProgressBar(pct, "ok") : ""}
+      ${actionHtml}
     </div>
   `;
 }

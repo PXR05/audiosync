@@ -20,13 +20,12 @@ export function openMappingDialog(
     <form id="mapping-form" class="dialog-form">
       <div class="dialog-body">
         <div id="map-form-mount"></div>
-        <div id="map-preview-banner" class="test-banner" style="display:none"></div>
+        <div id="map-preview-banner" class="test-banner flush" style="display:none"></div>
       </div>
 
       <div class="dialog-foot">
-        ${existing ? `<button type="button" class="btn-ghost btn-sm btn-danger" id="btn-delete-mapping" style="margin-right:auto">Delete</button>` : ""}
+        ${existing ? `<button type="button" class="btn-danger btn-sm dialog-foot-lead" id="btn-delete-mapping">Delete</button>` : ""}
         ${existing ? `<button type="button" class="btn-sm" id="btn-preview-mapping">Preview</button>` : ""}
-        <button type="button" class="btn-ghost btn-sm" data-close>Cancel</button>
         <button type="submit" class="btn-primary btn-sm">Save</button>
       </div>
     </form>
@@ -53,17 +52,17 @@ export function openMappingDialog(
   dialog.querySelector("#btn-preview-mapping")?.addEventListener("click", async () => {
     if (!existing) return;
     previewBox.style.display = "block";
-    previewBox.className = "test-banner";
+    previewBox.className = "test-banner flush";
     previewBox.textContent = "Scanning source and target...";
     try {
       const res = await SyncService.previewMapping(existing.id);
-      previewBox.className = "test-banner ok";
+      previewBox.className = "test-banner flush ok";
       previewBox.innerHTML = `
         <div><strong>Dry run:</strong> +${res.addCount} add, ~${res.updateCount} update, -${res.deleteCount} remove, ${res.skipCount} unchanged (${fmtBytes(res.transferSize)})</div>
         ${res.samplePaths?.length ? `<div class="mono" style="margin-top:4px;opacity:0.85">${res.samplePaths.map((p) => esc(p)).join(" · ")}</div>` : ""}
       `;
     } catch (e) {
-      previewBox.className = "test-banner err";
+      previewBox.className = "test-banner flush err";
       previewBox.textContent = String(e);
     }
   });

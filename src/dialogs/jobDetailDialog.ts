@@ -10,7 +10,8 @@ import {
   jobStatsSummary,
   jobStatusClass,
 } from "../lib/format";
-import { renderProgressBar } from "../lib/ui";
+import { icons } from "../lib/icons";
+import { renderEmptyCard, renderProgressBar } from "../lib/ui";
 
 export function openJobDetailDialog(
   jobId: string,
@@ -21,6 +22,7 @@ export function openJobDetailDialog(
 
   const dialog = createDialog({
     id: "job-detail-dialog",
+    className: "dialog-wide",
     labelledBy: "job-detail-title",
   });
   dialog.dataset.jobId = jobId;
@@ -28,18 +30,32 @@ export function openJobDetailDialog(
   dialog.innerHTML = `
     ${renderDialogHead("job-detail-title", esc(job.deviceName))}
     <div class="dialog-body">
-      <div class="row-between">
-        <span class="pill live" id="jd-status">${esc(job.status)}</span>
-        <span class="row-sub" id="jd-speed">${fmtSpeed(job.speedBps)}</span>
-      </div>
-      ${renderProgressBar(0, "live", 'id="jd-overall-fill"')}
-      <div class="row-sub" id="jd-summary"></div>
+      <section class="dialog-section">
+        <div class="dialog-section-head">
+          <div class="dialog-section-head-left">
+            <span class="status-dot live" id="jd-dot"></span>
+            <span class="row-sub mono" id="jd-speed">${fmtSpeed(job.speedBps)}</span>
+          </div>
+          <span class="pill live" id="jd-status">${esc(job.status)}</span>
+        </div>
+        <div class="dialog-band sheen" style="gap:10px">
+          <div class="row-sub" id="jd-summary"></div>
+          ${renderProgressBar(0, "live", 'id="jd-overall-fill"')}
+        </div>
+      </section>
 
-      <div class="section-label" style="margin-top:4px">Concurrent transfers</div>
-      <div class="stack" id="jd-transfers"></div>
+      <section class="dialog-section">
+        <div class="dialog-section-head">
+          <div class="dialog-section-head-left">
+            <span class="section-label">Concurrent transfers</span>
+            <span class="pane-count" id="jd-transfer-count">0</span>
+          </div>
+        </div>
+        <div id="jd-transfers"></div>
+      </section>
     </div>
     <div class="dialog-foot">
-      <button type="button" class="btn-sm btn-danger" id="jd-cancel">Cancel sync</button>
+      <button type="button" class="btn-sm btn-danger dialog-foot-lead" id="jd-cancel">Cancel sync</button>
       <button type="button" class="btn-primary btn-sm" data-close>Done</button>
     </div>
   `;
@@ -63,12 +79,17 @@ export function patchJobDetailModal(jobs: SyncJob[]): void {
   const running = isActiveJob(job);
   const pct = jobProgressPct(job);
 
+  const dotEl = dialog.querySelector<HTMLElement>("#jd-dot");
   const statusEl = dialog.querySelector<HTMLElement>("#jd-status");
   const speedEl = dialog.querySelector<HTMLElement>("#jd-speed");
   const fillEl = dialog.querySelector<HTMLElement>("#jd-overall-fill");
   const summaryEl = dialog.querySelector<HTMLElement>("#jd-summary");
   const cancelBtn = dialog.querySelector<HTMLButtonElement>("#jd-cancel");
+  const transferCountEl = dialog.querySelector<HTMLElement>("#jd-transfer-count");
 
+  if (dotEl) {
+    dotEl.className = `status-dot ${running ? "live" : job.status === "completed" ? "online" : ""}`;
+  }
   if (statusEl) {
     statusEl.className = `pill ${jobStatusClass(job.status, "live")}`;
     statusEl.textContent = job.status;
@@ -89,8 +110,15 @@ export function patchJobDetailModal(jobs: SyncJob[]): void {
   if (!listEl) return;
 
   const transfers = job.activeTransfers || [];
+  if (transferCountEl) {
+    transferCountEl.textContent = String(transfers.length);
+  }
   if (transfers.length === 0) {
-    listEl.innerHTML = `<div class="row-sub">${running ? "Preparing next batch..." : "All transfers finished."}</div>`;
+    listEl.innerHTML = renderEmptyCard({
+      icon: icons.mappings(18),
+      message: running ? "Preparing next batch..." : "All transfers finished.",
+      pane: true,
+    });
     return;
   }
 
@@ -119,19 +147,18 @@ export function patchJobDetailModal(jobs: SyncJob[]): void {
     let row = existingRows.get(t.id);
     if (!row) {
       row = document.createElement("div");
-      row.className = "inset-card";
-      row.style.gap = "8px";
+      row.className = "transfer-row";
       row.dataset.transferId = t.id;
       row.innerHTML = `
         <div class="row-between">
           <div style="min-width:0;flex:1">
-            <div class="row-title" style="font-size:0.94rem" data-tr-name></div>
+            <div class="row-title" style="font-size:0.9rem" data-tr-name></div>
             <div class="row-sub mono" style="font-size:0.78rem" data-tr-path></div>
           </div>
           <span class="pill" data-tr-stage></span>
         </div>
         ${renderProgressBar(0, "", "data-tr-fill")}
-        <div class="row-sub" style="font-size:0.78rem" data-tr-bytes></div>
+        <div class="row-sub mono" style="font-size:0.76rem" data-tr-bytes></div>
       `;
       listEl.appendChild(row);
     }

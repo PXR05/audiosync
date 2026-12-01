@@ -1,5 +1,7 @@
 import { SyncService, type CatalogItem, type SourceCatalog, type SyncFilterType } from "../mygo";
 import { esc } from "../lib/format";
+import { icons } from "../lib/icons";
+import { renderEmptyCard } from "../lib/ui";
 
 export interface ScopeState {
   filterType: SyncFilterType;
@@ -62,55 +64,65 @@ export function mountScopePicker(
       : items;
 
     container.innerHTML = `
-      <div class="field">
-        <div class="row-between">
-          <label>What to sync</label>
-          <div class="segmented" role="group" aria-label="Sync scope">
-            <button type="button" data-scope="all" class="${filterType === "all" ? "active" : ""}">All</button>
-            <button type="button" data-scope="artists" class="${filterType === "artists" ? "active" : ""}">Artists</button>
-            <button type="button" data-scope="albums" class="${filterType === "albums" ? "active" : ""}">Albums</button>
-            <button type="button" data-scope="playlists" class="${filterType === "playlists" ? "active" : ""}">Playlists</button>
-          </div>
+      <div class="scope-head-band">
+        <span class="scope-head-label">What to sync</span>
+        <div class="segmented" role="group" aria-label="Sync scope">
+          <button type="button" data-scope="all" class="${filterType === "all" ? "active" : ""}">All</button>
+          <button type="button" data-scope="artists" class="${filterType === "artists" ? "active" : ""}">Artists</button>
+          <button type="button" data-scope="albums" class="${filterType === "albums" ? "active" : ""}">Albums</button>
+          <button type="button" data-scope="playlists" class="${filterType === "playlists" ? "active" : ""}">Playlists</button>
         </div>
-
-        ${
-          filterType === "all"
-            ? `<div class="field-hint">Syncs everything available from this source.</div>`
-            : `
-              <div class="scope-box">
-                <div class="row-between" style="gap:8px">
-                  <input type="text" data-scope-search placeholder="Filter ${esc(filterType)}..." value="${esc(search)}" />
-                  <span class="pill accent">${selected.size} selected</span>
-                  <button type="button" class="btn-sm" data-scope-all>All</button>
-                  <button type="button" class="btn-sm btn-ghost" data-scope-clear>Clear</button>
-                </div>
-                ${
-                  loading
-                    ? `<div class="scope-empty">Loading ${esc(filterType)} from source...</div>`
-                    : loadErr
-                      ? `<div class="test-banner err">${esc(loadErr)}</div>`
-                      : visible.length === 0
-                        ? `<div class="scope-empty">No ${esc(filterType)} found in this source.</div>`
-                        : `<div class="scope-list">
-                            ${visible
-                              .slice(0, 200)
-                              .map((it) => {
-                                const checked = selected.has(it.id);
-                                return `
-                                  <label class="scope-item">
-                                    <input type="checkbox" data-scope-id="${esc(it.id)}" data-scope-label="${esc(it.name)}" ${checked ? "checked" : ""} />
-                                    <span class="scope-item-name">${esc(it.name)}${it.subtitle ? ` <span class="scope-item-sub">· ${esc(it.subtitle)}</span>` : ""}</span>
-                                    <span class="pill">${it.count}</span>
-                                  </label>
-                                `;
-                              })
-                              .join("")}
-                          </div>`
-                }
-              </div>
-            `
-        }
       </div>
+
+      ${
+        filterType === "all"
+          ? renderEmptyCard({
+              icon: icons.mappings(18),
+              message: "Syncs everything available from this source.",
+              pane: true,
+            })
+          : `
+            <div class="scope-box">
+              <div class="scope-toolbar">
+                <input type="text" data-scope-search placeholder="Filter ${esc(filterType)}..." value="${esc(search)}" />
+                <span class="scope-count${selected.size > 0 ? " active" : ""}" data-scope-count>${selected.size} selected</span>
+                <button type="button" class="btn-sm" data-scope-all>Select all</button>
+                <button type="button" class="btn-sm btn-ghost" data-scope-clear>Clear</button>
+              </div>
+              ${
+                loading
+                  ? renderEmptyCard({
+                      icon: icons.refresh(18),
+                      message: `Loading ${esc(filterType)} from source...`,
+                      pane: true,
+                    })
+                  : loadErr
+                    ? `<div class="test-banner flush err">${esc(loadErr)}</div>`
+                    : visible.length === 0
+                      ? renderEmptyCard({
+                          icon: icons.mappings(18),
+                          message: `No ${esc(filterType)} found in this source.`,
+                          pane: true,
+                        })
+                      : `<div class="scope-list">
+                          ${visible
+                            .slice(0, 200)
+                            .map((it) => {
+                              const checked = selected.has(it.id);
+                              return `
+                                <label class="scope-item">
+                                  <input type="checkbox" data-scope-id="${esc(it.id)}" data-scope-label="${esc(it.name)}" ${checked ? "checked" : ""} />
+                                  <span class="scope-item-name">${esc(it.name)}${it.subtitle ? ` <span class="scope-item-sub">· ${esc(it.subtitle)}</span>` : ""}</span>
+                                  <span class="pane-count">${it.count}</span>
+                                </label>
+                              `;
+                            })
+                            .join("")}
+                        </div>`
+              }
+            </div>
+          `
+      }
     `;
 
     container.querySelectorAll<HTMLButtonElement>("[data-scope]").forEach((btn) =>
@@ -158,8 +170,11 @@ export function mountScopePicker(
         } else {
           selected.delete(id);
         }
-        const badge = container.querySelector(".scope-box .pill.accent");
-        if (badge) badge.textContent = `${selected.size} selected`;
+        const badge = container.querySelector("[data-scope-count]");
+        if (badge) {
+          badge.textContent = `${selected.size} selected`;
+          badge.classList.toggle("active", selected.size > 0);
+        }
       })
     );
   };

@@ -127,9 +127,8 @@ select:focus-visible {
   background: var(--primary-bg);
   color: var(--primary-fg);
   border-color: var(--primary-bg);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  font-size: 0.78rem;
+  letter-spacing: 0.01em;
+  font-size: 0.84rem;
   font-weight: 600;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
@@ -167,7 +166,7 @@ select:focus-visible {
 }
 
 .btn-primary.btn-sm {
-  font-size: 0.76rem;
+  font-size: 0.82rem;
 }
 
 .btn-icon-sm {
@@ -233,11 +232,10 @@ select:focus-visible {
 }
 
 .field label {
-  font-size: 0.74rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--faint);
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--muted);
 }
 
 .field-hint {
@@ -247,19 +245,27 @@ select:focus-visible {
 
 .input-group {
   display: flex;
-  gap: 8px;
+  gap: 0;
   align-items: center;
 }
 
 .input-group input,
 .input-group select {
   flex: 1;
+  min-width: 0;
 }
 
 .input-group > button {
   height: var(--input-h);
   min-block-size: var(--input-h);
   flex-shrink: 0;
+  border-left: none;
+}
+
+.input-group > *:hover,
+.input-group > *:focus-visible {
+  position: relative;
+  z-index: 1;
 }
 
 input[type="text"],
@@ -267,9 +273,9 @@ input[type="url"],
 input[type="password"],
 input[type="number"],
 select {
-  background: var(--surface);
+  background: var(--input-bg);
   color: var(--fg-strong);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: 0;
   height: var(--input-h);
   padding: 0 0.75rem;
@@ -282,7 +288,7 @@ input[type="url"]:hover,
 input[type="password"]:hover,
 input[type="number"]:hover,
 select:hover {
-  border-color: var(--border-strong);
+  border-color: var(--muted);
 }
 
 input:user-invalid,
@@ -307,6 +313,12 @@ select:user-invalid + .error-msg {
   padding: 10px 12px;
   font-size: 0.88rem;
   background: var(--bg);
+}
+
+.test-banner.flush {
+  border: none;
+  border-top: 1px solid var(--border);
+  padding: 11px 16px;
 }
 
 .test-banner.ok {
@@ -348,6 +360,7 @@ select:user-invalid + .error-msg {
 
 .toggle-switch:checked {
   background: var(--fg-strong);
+  border-color: var(--fg-strong);
 }
 
 .toggle-switch:checked::after {
@@ -396,9 +409,9 @@ select:user-invalid + .error-msg {
 
 .segmented {
   display: inline-flex;
-  background: var(--bg);
+  background: var(--input-bg);
   padding: 2px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: 0;
   gap: 2px;
 }
@@ -416,9 +429,9 @@ select:user-invalid + .error-msg {
 }
 
 .segmented button.active {
-  background: var(--surface-subtle);
-  color: var(--fg-strong);
-  border-color: var(--border-strong);
+  background: var(--primary-bg);
+  color: var(--primary-fg);
+  border-color: var(--primary-bg);
   font-weight: 600;
   opacity: 1;
 }

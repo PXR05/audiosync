@@ -17,9 +17,8 @@ export function openSourceDialog(
     <form id="source-form" class="dialog-form">
       <div class="dialog-body" id="source-form-mount"></div>
       <div class="dialog-foot">
-        ${existing ? `<button type="button" class="btn-ghost btn-sm btn-danger" id="btn-delete-source" style="margin-right:auto">Delete</button>` : ""}
+        ${existing ? `<button type="button" class="btn-danger btn-sm dialog-foot-lead" id="btn-delete-source">Delete</button>` : ""}
         <button type="button" class="btn-sm" id="btn-test-modal">Test</button>
-        <button type="button" class="btn-ghost btn-sm" data-close>Cancel</button>
         <button type="submit" class="btn-primary btn-sm">Save</button>
       </div>
     </form>
