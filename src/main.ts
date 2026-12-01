@@ -14,7 +14,7 @@ import { bindOverviewEvents, patchOverviewProgress, renderOverview } from "./vie
 import { bindSourceEvents, renderSources } from "./views/sources";
 import { bindDeviceEvents, renderDevices } from "./views/devices";
 import { bindMappingEvents, renderMappings } from "./views/mappings";
-import { bindSettingsEvents, renderSettings } from "./views/settings";
+import { bindSettingsEvents, patchUpdateSection, renderSettings } from "./views/settings";
 
 type Tab = "overview" | "sources" | "devices" | "mappings" | "settings";
 
@@ -39,6 +39,7 @@ function mountShell(): void {
         <button type="button" class="titlebar-brand" id="btn-brand-settings" title="Settings" aria-label="AudioSync — Settings">
           <span class="brand-circle" aria-hidden="true"></span>
           <span>AudioSync</span>
+          <span class="titlebar-update-pill" id="titlebar-update-pill" hidden>Update</span>
         </button>
       </header>
       <main class="app-main">
@@ -80,6 +81,12 @@ function updateTopbarState(): void {
     const isSettings = currentTab === "settings";
     brandBtn.classList.toggle("active", isSettings);
     brandBtn.setAttribute("aria-pressed", String(isSettings));
+    const hasUpdate = Boolean(state?.update?.updateAvailable || state?.update?.status === "ready");
+    brandBtn.title = hasUpdate ? "Settings — Update available" : "Settings";
+    const updatePill = brandBtn.querySelector<HTMLElement>("#titlebar-update-pill");
+    if (updatePill) {
+      updatePill.hidden = !hasUpdate;
+    }
   }
 
   const activeJobs = (state?.jobs || []).filter(isActiveJob);
@@ -270,6 +277,16 @@ events.syncProgress.on((jobs) => {
 events.syncLog.on((entry) => {
   if (!state) return;
   state.logs = [...state.logs.slice(-199), entry];
+});
+
+events.updateStatus.on((upd) => {
+  if (!state) return;
+  state.update = upd;
+  updateTopbarState();
+  if (currentTab === "settings") {
+    const viewEl = root.querySelector<HTMLElement>("#view-container");
+    if (viewEl) patchUpdateSection(viewEl, upd);
+  }
 });
 
 void refreshState();

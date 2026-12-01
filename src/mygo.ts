@@ -33,6 +33,8 @@ export interface AppSettings {
   theme: string;
   fontSize: string;
   onboardingCompleted: boolean;
+  autoCheckUpdates: boolean;
+  includePrereleases: boolean;
   ffmpegPath?: string;
   audioExtensions: string[];
 }
@@ -43,6 +45,7 @@ export interface AppState {
   detected: DetectedVolume[];
   jobs: SyncJob[];
   logs: LogEntry[];
+  update: UpdateState;
 }
 
 export type AudioConvertFormat = string;
@@ -191,6 +194,8 @@ export interface SourceCatalog {
 
 export type SourceType = string;
 
+export type Status = string;
+
 export interface SubsonicConfig {
   baseUrl: string;
   username: string;
@@ -247,6 +252,26 @@ export interface SyncMapping {
 
 export type SyncMode = string;
 
+export interface UpdateState {
+  currentVersion: string;
+  latestVersion?: string;
+  status: Status;
+  updateAvailable: boolean;
+  canAutoInstall: boolean;
+  releaseUrl?: string;
+  downloadUrl?: string;
+  assetName?: string;
+  releaseNotes?: string;
+  publishedAt?: string;
+  checkedAt?: number;
+  downloadedBytes?: number;
+  totalBytes?: number;
+  progressPct?: number;
+  error?: string;
+  repoUrl: string;
+  releasesUrl: string;
+}
+
 // ---- Services ----
 
 export const SyncService = {
@@ -255,17 +280,21 @@ export const SyncService = {
   cancelAll: bind<[], void>("SyncService.CancelAll", () => []),
   cancelJob: bind<[string], void>("SyncService.CancelJob", (jobID: string) => [jobID]),
   checkFFmpeg: bind<[], FFmpegStatus>("SyncService.CheckFFmpeg", () => []),
+  checkForUpdates: bind<[], UpdateState>("SyncService.CheckForUpdates", () => []),
   deleteDevice: bind<[string], void>("SyncService.DeleteDevice", (id: string) => [id]),
   deleteMapping: bind<[string], void>("SyncService.DeleteMapping", (id: string) => [id]),
   deleteSource: bind<[string], void>("SyncService.DeleteSource", (id: string) => [id]),
   fetchSourcePlaylists: bind<[Source], PlaylistOption[]>("SyncService.FetchSourcePlaylists", (src: Source) => [src]),
   getState: bind<[], AppState>("SyncService.GetState", () => []),
+  installUpdate: bind<[], UpdateState>("SyncService.InstallUpdate", () => []),
   openConfigDir: bind<[], void>("SyncService.OpenConfigDir", () => []),
+  openExternalURL: bind<[string], void>("SyncService.OpenExternalURL", (rawURL: string) => [rawURL]),
   pickDirectory: bind<[string], string>("SyncService.PickDirectory", (title: string) => [title]),
   pickDirectoryIn: bind<[string, string], string>("SyncService.PickDirectoryIn", (title: string, defaultPath: string) => [title, defaultPath]),
   previewMapping: bind<[string], PreviewResult>("SyncService.PreviewMapping", (id: string) => [id]),
   refreshDevices: bind<[], DevicesPayload>("SyncService.RefreshDevices", () => []),
   registerDevice: bind<[string, string], Device>("SyncService.RegisterDevice", (mountPath: string, name: string) => [mountPath, name]),
+  relaunchApp: bind<[], void>("SyncService.RelaunchApp", () => []),
   saveMapping: bind<[SyncMapping], SyncMapping>("SyncService.SaveMapping", (m: SyncMapping) => [m]),
   saveSource: bind<[Source], Source>("SyncService.SaveSource", (src: Source) => [src]),
   syncAll: bind<[], string[]>("SyncService.SyncAll", () => []),
@@ -283,4 +312,5 @@ export const events = {
   devicesUpdated: event<DevicesPayload>("devices-updated"),
   syncProgress: event<SyncJob[]>("sync-progress"),
   syncLog: event<LogEntry>("sync-log"),
+  updateStatus: event<UpdateState>("update-status"),
 } as const;

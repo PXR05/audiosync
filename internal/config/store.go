@@ -73,7 +73,7 @@ func (s *Store) load() error {
 		}
 		return err
 	}
-	var loaded AppConfig
+	loaded := DefaultConfig()
 	if err := json.Unmarshal(data, &loaded); err != nil {
 		return err
 	}

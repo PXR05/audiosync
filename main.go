@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"sync"
@@ -10,6 +11,7 @@ import (
 	"cymatic-sync/internal/config"
 	"cymatic-sync/internal/devices"
 	"cymatic-sync/internal/syncer"
+	"cymatic-sync/internal/updater"
 	"github.com/egoist/mygo"
 )
 
@@ -17,6 +19,7 @@ var (
 	EventDevicesUpdated = mygo.NewEvent[app.DevicesPayload]("devices-updated")
 	EventSyncProgress   = mygo.NewEvent[[]syncer.SyncJob]("sync-progress")
 	EventSyncLog        = mygo.NewEvent[syncer.LogEntry]("sync-log")
+	EventUpdateStatus   = mygo.NewEvent[updater.UpdateState]("update-status")
 )
 
 func main() {
@@ -117,7 +120,12 @@ func main() {
 		},
 	)
 
-	svc := app.NewSyncService(store, watcher, engine, getWin)
+	appCtx, appCancel := context.WithCancel(context.Background())
+	upd := updater.NewManager(func(st updater.UpdateState) {
+		_ = EventUpdateStatus.Broadcast(st)
+	})
+
+	svc := app.NewSyncService(store, watcher, engine, upd, getWin)
 	mygo.Bind(svc)
 
 	mygo.App.OnSecondInstance(func(_ []string, _ string) {
@@ -128,6 +136,7 @@ func main() {
 		winMu.Lock()
 		quitting = true
 		winMu.Unlock()
+		appCancel()
 		watcher.Stop()
 		engine.CancelAll()
 	})
@@ -135,6 +144,7 @@ func main() {
 	mygo.App.WhenReady(func() {
 		settings := store.Settings()
 		_ = mygo.App.SetOpenAtLogin(settings.OpenAtLogin)
+		mygo.Updater.SetPrereleases(settings.IncludePrereleases)
 
 		startHidden := settings.StartMinimized || mygo.App.WasOpenedAtLogin()
 		win := mygo.NewWindow(mygo.WindowOptions{
@@ -209,6 +219,29 @@ func main() {
 		}
 
 		watcher.Start()
+
+		if settings.AutoCheckUpdates {
+			go func() {
+				timer := time.NewTimer(5 * time.Second)
+				defer timer.Stop()
+				select {
+				case <-appCtx.Done():
+					return
+				case <-timer.C:
+				}
+
+				checkCtx, cancel := context.WithTimeout(appCtx, 30*time.Second)
+				defer cancel()
+				st, err := upd.Check(checkCtx, store.Settings().IncludePrereleases)
+				if err == nil && st.UpdateAvailable && store.Settings().Notifications {
+					mygo.NewNotification(mygo.NotificationOptions{
+						ID:    "update-" + st.LatestVersion,
+						Title: "AudioSync v" + st.LatestVersion + " available",
+						Body:  "Open Settings to review release notes and update.",
+					}).Show()
+				}
+			}()
+		}
 	})
 
 	if err := mygo.App.Run(); err != nil {

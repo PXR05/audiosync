@@ -6,9 +6,9 @@ AudioSync copies music from your library to a USB music player, SD card, or fold
 
 Open **Releases** on the project's GitHub page and download the package for your computer.
 
-- **Windows** — Run the `.exe` installer for x64 or ARM64.
-- **macOS** — Open the `.dmg` and drag AudioSync into Applications. It supports Apple silicon and Intel Macs.
-- **Linux** — Install the `.deb` on Debian or Ubuntu, or the `.rpm` on an RPM-based distribution. Choose x64 or ARM64 to match your computer.
+- **Windows** - Run the `.exe` installer for x64 or ARM64.
+- **macOS** - Open the `.dmg` and drag AudioSync into Applications.
+- **Linux** - Install the `.deb` on Debian or Ubuntu, or the `.rpm` on an RPM-based distribution.
 
 ## Sync your music
 

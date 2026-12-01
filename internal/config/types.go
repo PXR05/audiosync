@@ -153,6 +153,8 @@ type AppSettings struct {
 	Theme               string   `json:"theme"`
 	FontSize            string   `json:"fontSize"`
 	OnboardingCompleted bool     `json:"onboardingCompleted"`
+	AutoCheckUpdates    bool     `json:"autoCheckUpdates"`
+	IncludePrereleases  bool     `json:"includePrereleases"`
 	FFmpegPath          string   `json:"ffmpegPath,omitempty"`
 	AudioExtensions     []string `json:"audioExtensions"`
 }
@@ -185,6 +187,8 @@ func DefaultSettings() AppSettings {
 		Theme:               "system",
 		FontSize:            "medium",
 		OnboardingCompleted: false,
+		AutoCheckUpdates:    true,
+		IncludePrereleases:  false,
 		AudioExtensions:     DefaultAudioExtensions(),
 	}
 }

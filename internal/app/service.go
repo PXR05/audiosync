@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"os/exec"
 	"runtime"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"cymatic-sync/internal/devices"
 	"cymatic-sync/internal/sources"
 	"cymatic-sync/internal/syncer"
+	"cymatic-sync/internal/updater"
 	"github.com/egoist/mygo"
 	"github.com/google/uuid"
 )
@@ -26,12 +28,14 @@ type AppState struct {
 	Detected []devices.DetectedVolume `json:"detected"`
 	Jobs     []syncer.SyncJob         `json:"jobs"`
 	Logs     []syncer.LogEntry        `json:"logs"`
+	Update   updater.UpdateState      `json:"update"`
 }
 
 type SyncService struct {
 	store   *config.Store
 	watcher *devices.Watcher
 	engine  *syncer.Engine
+	updater *updater.Manager
 	getWin  func() *mygo.Window
 }
 
@@ -39,24 +43,31 @@ func NewSyncService(
 	store *config.Store,
 	watcher *devices.Watcher,
 	engine *syncer.Engine,
+	upd *updater.Manager,
 	getWin func() *mygo.Window,
 ) *SyncService {
 	return &SyncService{
 		store:   store,
 		watcher: watcher,
 		engine:  engine,
+		updater: upd,
 		getWin:  getWin,
 	}
 }
 
 func (s *SyncService) GetState() AppState {
 	statuses, detected := s.watcher.ScanNow(false)
+	var updateState updater.UpdateState
+	if s.updater != nil {
+		updateState = s.updater.State()
+	}
 	return AppState{
 		Config:   s.store.Snapshot(),
 		Statuses: statuses,
 		Detected: detected,
 		Jobs:     s.engine.Jobs(),
 		Logs:     s.engine.RecentLogs(),
+		Update:   updateState,
 	}
 }
 
@@ -252,7 +263,43 @@ func (s *SyncService) UpdateSettings(st config.AppSettings) (config.AppSettings,
 		return config.AppSettings{}, err
 	}
 	_ = mygo.App.SetOpenAtLogin(saved.OpenAtLogin)
+	mygo.Updater.SetPrereleases(saved.IncludePrereleases)
 	return saved, nil
+}
+
+func (s *SyncService) CheckForUpdates() (updater.UpdateState, error) {
+	if s.updater == nil {
+		return updater.UpdateState{}, fmt.Errorf("updater not initialized")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	return s.updater.Check(ctx, s.store.Settings().IncludePrereleases)
+}
+
+func (s *SyncService) InstallUpdate() (updater.UpdateState, error) {
+	if s.updater == nil {
+		return updater.UpdateState{}, fmt.Errorf("updater not initialized")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	defer cancel()
+	return s.updater.Install(ctx)
+}
+
+func (s *SyncService) RelaunchApp() {
+	if s.updater != nil {
+		s.updater.Relaunch()
+	}
+}
+
+func (s *SyncService) OpenExternalURL(rawURL string) error {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return fmt.Errorf("invalid url: %w", err)
+	}
+	if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("unsupported url: %s", rawURL)
+	}
+	return mygo.Shell.OpenExternal(rawURL)
 }
 
 func (s *SyncService) CheckFFmpeg() syncer.FFmpegStatus {
