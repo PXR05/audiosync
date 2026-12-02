@@ -374,8 +374,11 @@ func (e *Engine) runJob(
 	}
 
 	var tasks []syncTask
+	var renameOps []renameOp
 	desiredByMapping := make(map[string]map[string]sources.RemoteFile)
 	claimedByAny := make(map[string]struct{})
+	plannedByMapping := make(map[string][]plannedFile)
+	claimedOwners := make(map[string]map[string]struct{})
 	var totalBytes int64
 	var skippedInitial int
 	var deletedCount int
@@ -388,44 +391,58 @@ func (e *Engine) runJob(
 			e.mu.Unlock()
 			continue
 		}
-		desired := make(map[string]sources.RemoteFile, len(lm.files))
-		tracked := manifest.MappingFiles(lm.mapping.ID)
-
-		for _, planned := range assignRelPaths(lm.files, lm.mapping, settings.AudioExtensions) {
-			rf := planned.file
-			relDevice := planned.relDevice
-			desired[relDevice] = rf
-			claimedByAny[relDevice] = struct{}{}
-
-			destPath := filepath.Join(mountPath, filepath.FromSlash(relDevice))
-			convSpec := ""
-			if planned.convert {
-				convSpec = ConvertSpec(lm.mapping)
+		planned := assignRelPaths(lm.files, lm.mapping, settings.AudioExtensions)
+		plannedByMapping[lm.mapping.ID] = planned
+		desired := make(map[string]sources.RemoteFile, len(planned))
+		for _, p := range planned {
+			desired[p.relDevice] = p.file
+			claimedByAny[p.relDevice] = struct{}{}
+			if claimedOwners[p.relDevice] == nil {
+				claimedOwners[p.relDevice] = make(map[string]struct{})
 			}
-			if ShouldSkip(destPath, rf, tracked[relDevice], convSpec) {
-				skippedInitial++
-
-				manifest.SetEntry(lm.mapping.ID, relDevice, SyncedFileEntry{
-					SourceFileID: rf.ID,
-					Size:         tracked[relDevice].Size,
-					SourceSize:   rf.Size,
-					ModTimeUnix:  rf.ModTime.Unix(),
-					Checksum:     rf.Checksum,
-					ConvertSpec:  convSpec,
-				})
-				continue
-			}
-
-			totalBytes += rf.Size
-			tasks = append(tasks, syncTask{
-				mapping:   lm.mapping,
-				provider:  lm.provider,
-				file:      rf,
-				relDevice: relDevice,
-				destPath:  destPath,
-			})
+			claimedOwners[p.relDevice][lm.mapping.ID] = struct{}{}
 		}
 		desiredByMapping[lm.mapping.ID] = desired
+	}
+
+	for _, lm := range listed {
+		if lm.err != nil {
+			continue
+		}
+		tracked := manifest.MappingFiles(lm.mapping.ID)
+		isOwnedByOther := func(rel string) bool {
+			if manifest.IsOwnedByOther(lm.mapping.ID, rel) {
+				return true
+			}
+			for ownerID := range claimedOwners[rel] {
+				if ownerID != lm.mapping.ID {
+					return true
+				}
+			}
+			return false
+		}
+		plan := planMappingSync(mountPath, lm.mapping, lm.provider, plannedByMapping[lm.mapping.ID], tracked, isOwnedByOther)
+		for relDevice, entry := range plan.skipped {
+			manifest.SetEntry(lm.mapping.ID, relDevice, entry)
+		}
+		skippedInitial += len(plan.skipped)
+		renameOps = append(renameOps, plan.renames...)
+		for _, t := range plan.tasks {
+			totalBytes += t.file.Size
+			tasks = append(tasks, t)
+		}
+	}
+
+	renamedCount, fallbackTasks := executeRenames(mountPath, renameOps, manifest, func(level, msg string) {
+		e.log(level, dev.ID, fmt.Sprintf("[%s] %s", dev.Name, msg))
+	})
+	skippedInitial += renamedCount
+	for _, ft := range fallbackTasks {
+		totalBytes += ft.file.Size
+		tasks = append(tasks, ft)
+	}
+	if renamedCount > 0 {
+		e.log("info", dev.ID, fmt.Sprintf("[%s] Renamed %d moved file(s) in place", dev.Name, renamedCount))
 	}
 
 	for _, lm := range listed {
@@ -788,40 +805,42 @@ func (e *Engine) PreviewMapping(ctx context.Context, mappingID string) (PreviewR
 		return PreviewResult{}, err
 	}
 	tracked := manifest.MappingFiles(m.ID)
-	desired := make(map[string]struct{}, len(files))
+	planned := assignRelPaths(files, m, settings.AudioExtensions)
+	desired := make(map[string]struct{}, len(planned))
+	for _, p := range planned {
+		desired[p.relDevice] = struct{}{}
+	}
 
-	res := PreviewResult{MappingID: mappingID}
-	for _, planned := range assignRelPaths(files, m, settings.AudioExtensions) {
-		rf := planned.file
-		relDevice := planned.relDevice
-		desired[relDevice] = struct{}{}
+	plan := planMappingSync(mountPath, m, prov, planned, tracked, func(rel string) bool {
+		return manifest.IsOwnedByOther(m.ID, rel)
+	})
 
-		destPath := filepath.Join(mountPath, filepath.FromSlash(relDevice))
-		convSpec := ""
-		if planned.convert {
-			convSpec = ConvertSpec(m)
-		}
-		if ShouldSkip(destPath, rf, tracked[relDevice], convSpec) {
-			res.SkipCount++
-			continue
-		}
-		if _, statErr := os.Stat(destPath); statErr == nil {
+	res := PreviewResult{
+		MappingID: mappingID,
+		SkipCount: len(plan.skipped) + len(plan.renames),
+	}
+	for _, t := range plan.tasks {
+		_, consumed := plan.consumedOldRels[t.relDevice]
+		if _, statErr := os.Stat(t.destPath); statErr == nil && !consumed {
 			res.UpdateCount++
 			if len(res.SamplePaths) < 8 {
-				res.SamplePaths = append(res.SamplePaths, "~ "+relDevice)
+				res.SamplePaths = append(res.SamplePaths, "~ "+t.relDevice)
 			}
 		} else {
 			res.AddCount++
 			if len(res.SamplePaths) < 8 {
-				res.SamplePaths = append(res.SamplePaths, "+ "+relDevice)
+				res.SamplePaths = append(res.SamplePaths, "+ "+t.relDevice)
 			}
 		}
-		res.TransferSize += rf.Size
+		res.TransferSize += t.file.Size
 	}
 
 	if m.SyncMode == config.SyncMirror {
 		for relDevice := range tracked {
 			if _, keep := desired[relDevice]; keep {
+				continue
+			}
+			if _, moved := plan.consumedOldRels[relDevice]; moved {
 				continue
 			}
 			if manifest.IsOwnedByOther(m.ID, relDevice) {
@@ -863,6 +882,9 @@ func ShouldSkip(destPath string, rf sources.RemoteFile, entry SyncedFileEntry, c
 	if entry.ConvertSpec != "" {
 		return false
 	}
+	if entry.SourceFileID != "" && rf.ID != "" && entry.SourceFileID != rf.ID {
+		return false
+	}
 	if entry.SourceFileID != "" && entry.SourceFileID == rf.ID {
 		if entry.Size > 0 && info.Size() != entry.Size {
 			return false
@@ -902,6 +924,217 @@ func absInt64(v int64) int64 {
 		return -v
 	}
 	return v
+}
+
+type renameOp struct {
+	mapping     config.SyncMapping
+	provider    sources.Provider
+	file        sources.RemoteFile
+	oldRel      string
+	newRel      string
+	oldFullPath string
+	newFullPath string
+	entry       SyncedFileEntry
+	convSpec    string
+}
+
+type mappingPlan struct {
+	skipped         map[string]SyncedFileEntry
+	renames         []renameOp
+	tasks           []syncTask
+	consumedOldRels map[string]struct{}
+}
+
+func planMappingSync(
+	mountPath string,
+	m config.SyncMapping,
+	prov sources.Provider,
+	planned []plannedFile,
+	tracked map[string]SyncedFileEntry,
+	isOwnedByOther func(rel string) bool,
+) mappingPlan {
+	plan := mappingPlan{
+		skipped:         make(map[string]SyncedFileEntry),
+		consumedOldRels: make(map[string]struct{}),
+	}
+
+	retainedInPlace := make(map[string]struct{})
+	var pending []plannedFile
+
+	for _, p := range planned {
+		rf := p.file
+		relDevice := p.relDevice
+		destPath := filepath.Join(mountPath, filepath.FromSlash(relDevice))
+		convSpec := ""
+		if p.convert {
+			convSpec = ConvertSpec(m)
+		}
+		if ShouldSkip(destPath, rf, tracked[relDevice], convSpec) {
+			retainedInPlace[relDevice] = struct{}{}
+			plan.skipped[relDevice] = SyncedFileEntry{
+				SourceFileID: rf.ID,
+				Size:         tracked[relDevice].Size,
+				SourceSize:   rf.Size,
+				ModTimeUnix:  rf.ModTime.Unix(),
+				Checksum:     rf.Checksum,
+				ConvertSpec:  convSpec,
+			}
+			continue
+		}
+		pending = append(pending, p)
+	}
+
+	candidatesByID := make(map[string][]string)
+	for oldRel, entry := range tracked {
+		if entry.SourceFileID == "" {
+			continue
+		}
+		if _, retained := retainedInPlace[oldRel]; retained {
+			continue
+		}
+		if isOwnedByOther != nil && isOwnedByOther(oldRel) {
+			continue
+		}
+		candidatesByID[entry.SourceFileID] = append(candidatesByID[entry.SourceFileID], oldRel)
+	}
+	for id := range candidatesByID {
+		slices.Sort(candidatesByID[id])
+	}
+
+	for _, p := range pending {
+		rf := p.file
+		destPath := filepath.Join(mountPath, filepath.FromSlash(p.relDevice))
+		convSpec := ""
+		if p.convert {
+			convSpec = ConvertSpec(m)
+		}
+
+		matched := false
+		if rf.ID != "" {
+			for _, oldRel := range candidatesByID[rf.ID] {
+				if oldRel == p.relDevice {
+					continue
+				}
+				if _, used := plan.consumedOldRels[oldRel]; used {
+					continue
+				}
+				oldFullPath := filepath.Join(mountPath, filepath.FromSlash(oldRel))
+				if ShouldSkip(oldFullPath, rf, tracked[oldRel], convSpec) {
+					plan.consumedOldRels[oldRel] = struct{}{}
+					plan.renames = append(plan.renames, renameOp{
+						mapping:     m,
+						provider:    prov,
+						file:        rf,
+						oldRel:      oldRel,
+						newRel:      p.relDevice,
+						oldFullPath: oldFullPath,
+						newFullPath: destPath,
+						entry:       tracked[oldRel],
+						convSpec:    convSpec,
+					})
+					matched = true
+					break
+				}
+			}
+		}
+		if !matched {
+			plan.tasks = append(plan.tasks, syncTask{
+				mapping:   m,
+				provider:  prov,
+				file:      rf,
+				relDevice: p.relDevice,
+				destPath:  destPath,
+			})
+		}
+	}
+
+	return plan
+}
+
+func executeRenames(
+	mountPath string,
+	ops []renameOp,
+	manifest *DeviceManifest,
+	logFn func(level, msg string),
+) (int, []syncTask) {
+	if len(ops) == 0 {
+		return 0, nil
+	}
+
+	type stagedOp struct {
+		op        renameOp
+		stagePath string
+	}
+
+	staged := make([]stagedOp, 0, len(ops))
+	var fallback []syncTask
+
+	toTask := func(op renameOp) syncTask {
+		return syncTask{
+			mapping:   op.mapping,
+			provider:  op.provider,
+			file:      op.file,
+			relDevice: op.newRel,
+			destPath:  op.newFullPath,
+		}
+	}
+
+	for _, op := range ops {
+		destDir := filepath.Dir(op.newFullPath)
+		if err := os.MkdirAll(destDir, 0o755); err != nil {
+			if logFn != nil {
+				logFn("warn", fmt.Sprintf("Rename mkdir failed for %s -> %s: %v; redownloading", op.oldRel, op.newRel, err))
+			}
+			fallback = append(fallback, toTask(op))
+			continue
+		}
+		stageName := "." + filepath.Base(op.newFullPath) + "." + uuid.NewString()[:8] + TempSuffix
+		stagePath := filepath.Join(destDir, stageName)
+		if err := os.Rename(op.oldFullPath, stagePath); err != nil {
+			if logFn != nil {
+				logFn("warn", fmt.Sprintf("Rename stage failed for %s -> %s: %v; redownloading", op.oldRel, op.newRel, err))
+			}
+			fallback = append(fallback, toTask(op))
+			continue
+		}
+		staged = append(staged, stagedOp{op: op, stagePath: stagePath})
+	}
+
+	succeeded := make([]renameOp, 0, len(staged))
+	for _, st := range staged {
+		if err := atomicReplace(st.stagePath, st.op.newFullPath); err != nil {
+			if rErr := os.Rename(st.stagePath, st.op.oldFullPath); rErr != nil {
+				_ = os.Remove(st.stagePath)
+			}
+			if logFn != nil {
+				logFn("warn", fmt.Sprintf("Rename commit failed for %s -> %s: %v; redownloading", st.op.oldRel, st.op.newRel, err))
+			}
+			fallback = append(fallback, toTask(st.op))
+			continue
+		}
+		succeeded = append(succeeded, st.op)
+	}
+
+	for _, op := range succeeded {
+		manifest.RemoveEntry(op.mapping.ID, op.oldRel)
+	}
+	for _, op := range succeeded {
+		manifest.SetEntry(op.mapping.ID, op.newRel, SyncedFileEntry{
+			SourceFileID: op.file.ID,
+			Size:         op.entry.Size,
+			SourceSize:   op.file.Size,
+			ModTimeUnix:  op.file.ModTime.Unix(),
+			Checksum:     op.file.Checksum,
+			ConvertSpec:  op.convSpec,
+		})
+	}
+
+	stopRoot := filepath.Clean(mountPath)
+	for _, op := range succeeded {
+		pruneEmptyParents(filepath.Dir(op.oldFullPath), stopRoot)
+	}
+
+	return len(succeeded), fallback
 }
 
 type plannedFile struct {

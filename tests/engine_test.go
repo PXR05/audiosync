@@ -1,9 +1,15 @@
 package tests
 
 import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -304,5 +310,339 @@ func TestShouldSkipWithOutdatedSourceSize(t *testing.T) {
 	rfChangedSize.Size = 1000
 	if syncer.ShouldSkip(dest, rfChangedSize, entry, "") {
 		t.Fatal("expected changed remote size not to be skipped")
+	}
+}
+
+type mockASTrack struct {
+	ID        string
+	Filename  string
+	Title     string
+	Artist    string
+	Album     string
+	UpdatedAt string
+	Body      []byte
+}
+
+type mockASServer struct {
+	mu           sync.Mutex
+	playlistName string
+	items        []mockASTrack
+	streamCounts map[string]int
+	srv          *httptest.Server
+}
+
+func newMockASServer(playlistName string, items []mockASTrack) *mockASServer {
+	m := &mockASServer{
+		playlistName: playlistName,
+		items:        items,
+		streamCounts: make(map[string]int),
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/auth/login", func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"sessionId": "tok"})
+	})
+	mux.HandleFunc("/playlist/", func(w http.ResponseWriter, r *http.Request) {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		plItems := make([]map[string]any, 0, len(m.items))
+		for _, it := range m.items {
+			plItems = append(plItems, map[string]any{
+				"id": "item-" + it.ID,
+				"audio": map[string]any{
+					"id":        it.ID,
+					"filename":  it.Filename,
+					"size":      len(it.Body),
+					"updatedAt": it.UpdatedAt,
+					"metadata": map[string]any{
+						"title":  it.Title,
+						"artist": it.Artist,
+						"album":  it.Album,
+						"format": strings.TrimPrefix(filepath.Ext(it.Filename), "."),
+					},
+				},
+			})
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"playlist": map[string]any{
+				"id":    "pl-1",
+				"name":  m.playlistName,
+				"items": plItems,
+			},
+		})
+	})
+	mux.HandleFunc("/audio/", func(w http.ResponseWriter, r *http.Request) {
+		trimmed := strings.TrimPrefix(r.URL.Path, "/audio/")
+		if !strings.HasSuffix(trimmed, "/stream") {
+			http.NotFound(w, r)
+			return
+		}
+		id := strings.TrimSuffix(trimmed, "/stream")
+		m.mu.Lock()
+		var body []byte
+		for _, it := range m.items {
+			if it.ID == id {
+				body = it.Body
+				m.streamCounts[id]++
+				break
+			}
+		}
+		m.mu.Unlock()
+		if body == nil {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write(body)
+	})
+	m.srv = httptest.NewServer(mux)
+	return m
+}
+
+func (m *mockASServer) setItems(items []mockASTrack) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.items = items
+}
+
+func (m *mockASServer) resetCounts() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.streamCounts = make(map[string]int)
+}
+
+func (m *mockASServer) streamCount(id string) int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.streamCounts[id]
+}
+
+func setupAudioStreamPlaylistSync(
+	t *testing.T,
+	srv *mockASServer,
+	syncMode config.SyncMode,
+) (*config.Store, *syncer.Engine, config.Device, config.SyncMapping, string) {
+	t.Helper()
+	cfgDir := t.TempDir()
+	devDir := t.TempDir()
+	store, err := config.OpenStore(cfgDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, err := store.SaveSource(config.Source{
+		Name:    "AudioStream",
+		Type:    config.SourceAudioStream,
+		Enabled: true,
+		AudioStream: &config.AudioStreamConfig{
+			BaseURL:      srv.srv.URL,
+			Username:     "u",
+			Password:     "p",
+			PlaylistID:   "pl-1",
+			PlaylistName: srv.playlistName,
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dev, err := store.SaveDevice(config.Device{Name: "DAP", CustomPath: devDir, AutoSync: false})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mp, err := store.SaveMapping(config.SyncMapping{
+		SourceID:        src.ID,
+		DeviceID:        dev.ID,
+		TargetSubDir:    "Music",
+		SyncMode:        syncMode,
+		FolderStructure: config.StructurePlaylistTrack,
+		FilterType:      config.FilterPlaylists,
+		FilterValues:    []string{"pl-1"},
+		Enabled:         true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	watcher := devices.NewWatcher(store, time.Hour, nil)
+	watcher.ScanNow(false)
+	eng := syncer.NewEngine(store, watcher, nil, nil)
+	return store, eng, dev, mp, devDir
+}
+
+func TestAudioStreamPlaylistPrependRenamesWithoutRedownload(t *testing.T) {
+	t1 := mockASTrack{ID: "t1", Filename: "one.flac", Title: "One", Artist: "ArtistA", UpdatedAt: "2026-01-01T00:00:00Z", Body: []byte("track-one-audio")}
+	t2 := mockASTrack{ID: "t2", Filename: "two.flac", Title: "Two", Artist: "ArtistB", UpdatedAt: "2026-01-01T00:00:00Z", Body: []byte("track-two-audio")}
+	t3 := mockASTrack{ID: "t3", Filename: "three.flac", Title: "Three", Artist: "ArtistC", UpdatedAt: "2026-01-01T00:00:00Z", Body: []byte("track-three-audio")}
+	tNew := mockASTrack{ID: "t0", Filename: "zero.flac", Title: "Zero", Artist: "ArtistZ", UpdatedAt: "2026-01-02T00:00:00Z", Body: []byte("track-zero-new")}
+
+	srv := newMockASServer("Favorites", []mockASTrack{t1, t2, t3})
+	defer srv.srv.Close()
+
+	_, eng, dev, mp, devDir := setupAudioStreamPlaylistSync(t, srv, config.SyncMirror)
+
+	if _, err := eng.SyncDevice(dev.ID); err != nil {
+		t.Fatal(err)
+	}
+	jobs := waitForJobsDone(t, eng, 10*time.Second)
+	if jobs[0].Status != syncer.JobCompleted || jobs[0].FilesCopied != 3 {
+		t.Fatalf("initial sync failed: %+v", jobs[0])
+	}
+
+	srv.resetCounts()
+	srv.setItems([]mockASTrack{tNew, t1, t2, t3})
+
+	prev, err := eng.PreviewMapping(context.Background(), mp.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if prev.AddCount != 1 || prev.UpdateCount != 0 || prev.DeleteCount != 0 || prev.SkipCount != 3 {
+		t.Fatalf("unexpected preview after prepend: %+v", prev)
+	}
+
+	if _, err := eng.SyncDevice(dev.ID); err != nil {
+		t.Fatal(err)
+	}
+	jobs2 := waitForJobsDone(t, eng, 10*time.Second)
+	if jobs2[0].Status != syncer.JobCompleted {
+		t.Fatalf("second sync failed: %+v", jobs2[0])
+	}
+	if jobs2[0].FilesCopied != 1 || jobs2[0].FilesSkipped != 3 || jobs2[0].FilesDeleted != 0 {
+		t.Fatalf("expected copied=1 skipped=3 deleted=0, got %+v", jobs2[0])
+	}
+
+	if srv.streamCount("t0") != 1 {
+		t.Fatalf("expected t0 downloaded once, got %d", srv.streamCount("t0"))
+	}
+	for _, id := range []string{"t1", "t2", "t3"} {
+		if got := srv.streamCount(id); got != 0 {
+			t.Fatalf("expected %s not to be redownloaded, got %d streams", id, got)
+		}
+	}
+
+	expected := map[string]string{
+		"001.  ArtistZ - Zero.flac":  "track-zero-new",
+		"002.  ArtistA - One.flac":   "track-one-audio",
+		"003.  ArtistB - Two.flac":   "track-two-audio",
+		"004.  ArtistC - Three.flac": "track-three-audio",
+	}
+	plDir := filepath.Join(devDir, "Music", "Favorites")
+	for name, wantBody := range expected {
+		data, err := os.ReadFile(filepath.Join(plDir, name))
+		if err != nil {
+			t.Fatalf("missing %s: %v", name, err)
+		}
+		if string(data) != wantBody {
+			t.Fatalf("%s content = %q, want %q", name, string(data), wantBody)
+		}
+	}
+}
+
+func TestAudioStreamPlaylistSwapCycle(t *testing.T) {
+	t1 := mockASTrack{ID: "t1", Filename: "a.flac", Title: "Same", Artist: "SameArtist", UpdatedAt: "2026-01-01T00:00:00Z", Body: []byte("first-body")}
+	t2 := mockASTrack{ID: "t2", Filename: "b.flac", Title: "Same", Artist: "SameArtist", UpdatedAt: "2026-01-01T00:00:00Z", Body: []byte("second-body")}
+
+	srv := newMockASServer("SwapList", []mockASTrack{t1, t2})
+	defer srv.srv.Close()
+
+	_, eng, dev, _, devDir := setupAudioStreamPlaylistSync(t, srv, config.SyncMirror)
+
+	if _, err := eng.SyncDevice(dev.ID); err != nil {
+		t.Fatal(err)
+	}
+	waitForJobsDone(t, eng, 10*time.Second)
+
+	srv.resetCounts()
+	srv.setItems([]mockASTrack{t2, t1})
+
+	if _, err := eng.SyncDevice(dev.ID); err != nil {
+		t.Fatal(err)
+	}
+	jobs2 := waitForJobsDone(t, eng, 10*time.Second)
+	if jobs2[0].Status != syncer.JobCompleted || jobs2[0].FilesCopied != 0 || jobs2[0].FilesSkipped != 2 || jobs2[0].FilesDeleted != 0 {
+		t.Fatalf("expected 0 copied, 2 skipped, 0 deleted on swap, got %+v", jobs2[0])
+	}
+	if srv.streamCount("t1") != 0 || srv.streamCount("t2") != 0 {
+		t.Fatalf("expected 0 downloads on swap, got t1=%d t2=%d", srv.streamCount("t1"), srv.streamCount("t2"))
+	}
+
+	plDir := filepath.Join(devDir, "Music", "SwapList")
+	b1, err := os.ReadFile(filepath.Join(plDir, "001.  SameArtist - Same.flac"))
+	if err != nil || string(b1) != "second-body" {
+		t.Fatalf("001 content = %q, err=%v; want second-body", string(b1), err)
+	}
+	b2, err := os.ReadFile(filepath.Join(plDir, "002.  SameArtist - Same.flac"))
+	if err != nil || string(b2) != "first-body" {
+		t.Fatalf("002 content = %q, err=%v; want first-body", string(b2), err)
+	}
+}
+
+func TestAudioStreamPlaylistAdditiveRename(t *testing.T) {
+	t1 := mockASTrack{ID: "t1", Filename: "one.flac", Title: "One", Artist: "ArtistA", UpdatedAt: "2026-01-01T00:00:00Z", Body: []byte("one")}
+	tNew := mockASTrack{ID: "t0", Filename: "zero.flac", Title: "Zero", Artist: "ArtistZ", UpdatedAt: "2026-01-02T00:00:00Z", Body: []byte("zero")}
+
+	srv := newMockASServer("AddList", []mockASTrack{t1})
+	defer srv.srv.Close()
+
+	_, eng, dev, _, devDir := setupAudioStreamPlaylistSync(t, srv, config.SyncAdditive)
+
+	if _, err := eng.SyncDevice(dev.ID); err != nil {
+		t.Fatal(err)
+	}
+	waitForJobsDone(t, eng, 10*time.Second)
+
+	srv.resetCounts()
+	srv.setItems([]mockASTrack{tNew, t1})
+
+	if _, err := eng.SyncDevice(dev.ID); err != nil {
+		t.Fatal(err)
+	}
+	jobs2 := waitForJobsDone(t, eng, 10*time.Second)
+	if jobs2[0].Status != syncer.JobCompleted || jobs2[0].FilesCopied != 1 || jobs2[0].FilesSkipped != 1 {
+		t.Fatalf("expected copied=1 skipped=1, got %+v", jobs2[0])
+	}
+	if srv.streamCount("t1") != 0 {
+		t.Fatalf("expected t1 not redownloaded in additive mode, got %d", srv.streamCount("t1"))
+	}
+
+	entries, err := os.ReadDir(filepath.Join(devDir, "Music", "AddList"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 2 {
+		t.Fatalf("expected 2 files without duplicates, got %d", len(entries))
+	}
+}
+
+func TestAudioStreamPlaylistShiftedAndModifiedRedownloads(t *testing.T) {
+	t1 := mockASTrack{ID: "t1", Filename: "one.flac", Title: "One", Artist: "ArtistA", UpdatedAt: "2026-01-01T00:00:00Z", Body: []byte("one-v1")}
+	t2 := mockASTrack{ID: "t2", Filename: "two.flac", Title: "Two", Artist: "ArtistB", UpdatedAt: "2026-01-01T00:00:00Z", Body: []byte("two-v1")}
+	tNew := mockASTrack{ID: "t0", Filename: "zero.flac", Title: "Zero", Artist: "ArtistZ", UpdatedAt: "2026-01-02T00:00:00Z", Body: []byte("zero")}
+
+	srv := newMockASServer("ModList", []mockASTrack{t1, t2})
+	defer srv.srv.Close()
+
+	_, eng, dev, _, devDir := setupAudioStreamPlaylistSync(t, srv, config.SyncMirror)
+
+	if _, err := eng.SyncDevice(dev.ID); err != nil {
+		t.Fatal(err)
+	}
+	waitForJobsDone(t, eng, 10*time.Second)
+
+	srv.resetCounts()
+	t1Modified := t1
+	t1Modified.UpdatedAt = "2026-01-03T00:00:00Z"
+	t1Modified.Body = []byte("one-v2-updated")
+	srv.setItems([]mockASTrack{tNew, t1Modified, t2})
+
+	if _, err := eng.SyncDevice(dev.ID); err != nil {
+		t.Fatal(err)
+	}
+	jobs2 := waitForJobsDone(t, eng, 10*time.Second)
+	if jobs2[0].Status != syncer.JobCompleted || jobs2[0].FilesCopied != 2 || jobs2[0].FilesSkipped != 1 {
+		t.Fatalf("expected copied=2 (t0+t1) skipped=1 (t2), got %+v", jobs2[0])
+	}
+	if srv.streamCount("t1") != 1 || srv.streamCount("t2") != 0 || srv.streamCount("t0") != 1 {
+		t.Fatalf("unexpected stream counts: t0=%d t1=%d t2=%d", srv.streamCount("t0"), srv.streamCount("t1"), srv.streamCount("t2"))
+	}
+
+	b, err := os.ReadFile(filepath.Join(devDir, "Music", "ModList", "002.  ArtistA - One.flac"))
+	if err != nil || string(b) != "one-v2-updated" {
+		t.Fatalf("expected updated content for 002, got %q err=%v", string(b), err)
 	}
 }
