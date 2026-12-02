@@ -104,6 +104,23 @@ func SwapExtension(relPath string, newExt string) string {
 	return strings.TrimSuffix(relPath, oldExt) + newExt
 }
 
+func isOggContainer(path string) bool {
+	if f, err := os.Open(path); err == nil {
+		var hdr [4]byte
+		n, _ := f.Read(hdr[:])
+		_ = f.Close()
+		if n == 4 && string(hdr[:]) == "OggS" {
+			return true
+		}
+	}
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".opus", ".ogg", ".oga", ".spx":
+		return true
+	default:
+		return false
+	}
+}
+
 func AtomicConvertFile(
 	ctx context.Context,
 	ffmpegPath string,
@@ -143,13 +160,17 @@ func AtomicConvertFile(
 	}()
 
 	kbps := effectiveBitrate(format, bitrate)
+	oggSrc := isOggContainer(srcPath)
 	runFFmpeg := func(includeVideo bool) error {
 		args := []string{
 			"-hide_banner", "-loglevel", "error", "-nostdin", "-y",
 			"-i", srcPath,
 			"-map", "0:a:0",
-			"-map_metadata", "0",
 		}
+		if oggSrc {
+			args = append(args, "-map_metadata", "0:s:a:0")
+		}
+		args = append(args, "-map_metadata", "0")
 		if includeVideo && format == config.ConvertMP3 {
 			args = append(args, "-map", "0:v:0?", "-c:v", "copy")
 		} else {

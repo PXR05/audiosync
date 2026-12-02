@@ -646,3 +646,65 @@ func TestAudioStreamPlaylistShiftedAndModifiedRedownloads(t *testing.T) {
 		t.Fatalf("expected updated content for 002, got %q err=%v", string(b), err)
 	}
 }
+
+func TestConvertOpusPreservesMetadata(t *testing.T) {
+	ff := syncer.DetectFFmpeg("")
+	if !ff.Available {
+		t.Skip("ffmpeg not installed; skipping opus metadata test")
+	}
+	ffprobeBin, err := exec.LookPath("ffprobe")
+	if err != nil {
+		t.Skip("ffprobe not installed; skipping opus metadata test")
+	}
+
+	tmpDir := t.TempDir()
+	opusPath := filepath.Join(tmpDir, "input.opus")
+	mp3Path := filepath.Join(tmpDir, "output.mp3")
+
+	genCmd := exec.Command(
+		ff.Path, "-hide_banner", "-loglevel", "error", "-y",
+		"-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", "0.1",
+		"-metadata", "title=Opus Title",
+		"-metadata", "artist=Opus Artist",
+		"-metadata", "album=Opus Album",
+		"-c:a", "libopus", opusPath,
+	)
+	syncer.HideCommandWindow(genCmd)
+	if out, err := genCmd.CombinedOutput(); err != nil {
+		t.Fatalf("failed to generate test opus: %v (%s)", err, string(out))
+	}
+
+	written, err := syncer.AtomicConvertFile(
+		context.Background(),
+		ff.Path,
+		opusPath,
+		mp3Path,
+		config.ConvertMP3,
+		192,
+		time.Now(),
+	)
+	if err != nil || written == 0 {
+		t.Fatalf("AtomicConvertFile failed: written=%d err=%v", written, err)
+	}
+
+	probeCmd := exec.Command(
+		ffprobeBin, "-hide_banner", "-loglevel", "error",
+		"-show_entries", "format_tags", "-of", "default=nw=1", mp3Path,
+	)
+	syncer.HideCommandWindow(probeCmd)
+	probeOut, err := probeCmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("ffprobe failed: %v (%s)", err, string(probeOut))
+	}
+
+	tags := string(probeOut)
+	for _, expected := range []string{
+		"TAG:title=Opus Title",
+		"TAG:artist=Opus Artist",
+		"TAG:album=Opus Album",
+	} {
+		if !strings.Contains(tags, expected) {
+			t.Fatalf("expected %q in ffprobe output, got:\n%s", expected, tags)
+		}
+	}
+}
