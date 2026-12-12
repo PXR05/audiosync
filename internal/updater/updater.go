@@ -23,8 +23,6 @@ const (
 	FallbackVersion = "0.2.4"
 )
 
-// BuildVersion can be injected at link time for standalone CLI builds via:
-// -ldflags "-X cymatic-sync/internal/updater.BuildVersion=..."
 var BuildVersion string
 
 type Status string
@@ -146,7 +144,6 @@ type Manager struct {
 	relaunchFn       func()
 }
 
-// ManagerOptions configures an update Manager, primarily for testing.
 type ManagerOptions struct {
 	OnChange         func(UpdateState)
 	APIBaseURL       string

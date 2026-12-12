@@ -17,7 +17,6 @@ import (
 	"cymatic-sync/internal/updater"
 )
 
-// Runner executes AudioSync CLI commands with injectable I/O and backends.
 type Runner struct {
 	In        io.Reader
 	Out       io.Writer
@@ -37,7 +36,6 @@ type Runner struct {
 	InstallUpdate func(ctx context.Context, onProgress func(updater.UpdateState)) (updater.UpdateState, error)
 }
 
-// NewRunner returns a Runner wired to production OS and sync backends.
 func NewRunner() *Runner {
 	var updMgr *updater.Manager
 	var onUpdateProgress func(updater.UpdateState)
@@ -92,15 +90,12 @@ func NewRunner() *Runner {
 	}
 }
 
-// StartMinimizedFlag is passed to the GUI binary when launched via `audiosync start --minimized`.
 const StartMinimizedFlag = "--start-minimized"
 
-// HasStartMinimizedFlag reports whether args contains StartMinimizedFlag.
 func HasStartMinimizedFlag(args []string) bool {
 	return slices.Contains(args, StartMinimizedFlag)
 }
 
-// ShouldRunCLI reports whether main should run the terminal CLI instead of the GUI.
 func ShouldRunCLI(args []string) bool {
 	if os.Getenv("MYGO_GENERATE") != "" {
 		return false
@@ -114,7 +109,6 @@ func ShouldRunCLI(args []string) bool {
 	return false
 }
 
-// Run executes the CLI with the default production Runner.
 func Run(args []string) int {
 	return NewRunner().Run(args)
 }
@@ -186,7 +180,6 @@ func parseGlobalArgs(args []string) (parsedArgs, error) {
 	return out, nil
 }
 
-// Run parses args, dispatches the command, and returns a POSIX exit code.
 func (r *Runner) Run(args []string) int {
 	parsed, err := parseGlobalArgs(args)
 	if parsed.noColor {

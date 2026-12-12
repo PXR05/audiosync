@@ -44,8 +44,6 @@ var (
 	allocatedOwnConsole   bool
 )
 
-// AttachConsoleIfNeeded attaches to the parent terminal console when a Windows
-// GUI-subsystem binary is invoked with CLI arguments from a terminal.
 func AttachConsoleIfNeeded() {
 	if isValidConsoleOrPipe(os.Stdout) && isValidConsoleOrPipe(os.Stdin) {
 		return
@@ -58,9 +56,6 @@ func AttachConsoleIfNeeded() {
 	reopenConsoleHandles()
 }
 
-// EnsureInteractiveConsole detaches from a shared parent console (where a
-// GUI-subsystem process would race with the shell's line editor) and allocates
-// a dedicated console window for interactive TUI prompts.
 func EnsureInteractiveConsole() {
 	if !attachedParentConsole {
 		return

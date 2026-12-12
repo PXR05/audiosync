@@ -11,17 +11,12 @@ import (
 	"cymatic-sync/internal/app"
 	"cymatic-sync/internal/cli"
 	"cymatic-sync/internal/config"
+	"cymatic-sync/internal/desktop"
 	"cymatic-sync/internal/devices"
 	"cymatic-sync/internal/syncer"
 	"cymatic-sync/internal/updater"
 	"github.com/egoist/mygo"
-)
-
-var (
-	EventDevicesUpdated = mygo.NewEvent[app.DevicesPayload]("devices-updated")
-	EventSyncProgress   = mygo.NewEvent[[]syncer.SyncJob]("sync-progress")
-	EventSyncLog        = mygo.NewEvent[syncer.LogEntry]("sync-log")
-	EventUpdateStatus   = mygo.NewEvent[updater.UpdateState]("update-status")
+	"github.com/egoist/mygo/ui"
 )
 
 func main() {
@@ -64,16 +59,19 @@ func main() {
 	}
 
 	var prevJobStatus sync.Map
+	screen := &desktop.Screen{}
+	publish := func(fn func()) {
+		if w := getWin(); w != nil {
+			w.Update(fn)
+		}
+	}
 
 	watcher = devices.NewWatcher(store, 1500*time.Millisecond, func(
 		statuses []devices.DeviceStatus,
 		detected []devices.DetectedVolume,
 		attachedIDs, _ []string,
 	) {
-		_ = EventDevicesUpdated.Broadcast(app.DevicesPayload{
-			Statuses: statuses,
-			Detected: detected,
-		})
+		publish(func() { screen.Statuses, screen.Detected = statuses, detected })
 
 		settings := store.Settings()
 		if !settings.AutoSyncOnAttach || len(attachedIDs) == 0 || engine == nil {
@@ -98,7 +96,7 @@ func main() {
 		store,
 		watcher,
 		func(jobs []syncer.SyncJob) {
-			_ = EventSyncProgress.Broadcast(jobs)
+			publish(func() { screen.Jobs = jobs })
 
 			if store.Settings().Notifications {
 				for _, j := range jobs {
@@ -124,17 +122,17 @@ func main() {
 			}
 		},
 		func(entry syncer.LogEntry) {
-			_ = EventSyncLog.Broadcast(entry)
+			publish(func() { screen.AddLog(entry) })
 		},
 	)
 
 	appCtx, appCancel := context.WithCancel(context.Background())
 	upd := updater.NewManager(func(st updater.UpdateState) {
-		_ = EventUpdateStatus.Broadcast(st)
+		publish(func() { screen.Update = st })
 	})
 
 	svc := app.NewSyncService(store, watcher, engine, upd, getWin)
-	mygo.Bind(svc)
+	screen.Init(svc, publish, store.Snapshot(), upd.State())
 
 	mygo.App.OnSecondInstance(func(args []string, _ string) {
 		if cli.HasStartMinimizedFlag(args) {
@@ -168,7 +166,7 @@ func main() {
 			Hidden:          startHidden,
 			BackgroundColor: "light-dark(#fbfbfb, #0c0c0c)",
 			StateKey:        "main",
-			URL:             "/",
+			Content:         ui.View(screen.View),
 		})
 
 		winMu.Lock()
@@ -229,7 +227,11 @@ func main() {
 			})
 		}
 
-		watcher.Start()
+		go func() {
+			watcher.Start()
+			statuses, detected := watcher.Statuses(), watcher.Detected()
+			publish(func() { screen.Statuses, screen.Detected = statuses, detected })
+		}()
 
 		if settings.AutoCheckUpdates {
 			go func() {

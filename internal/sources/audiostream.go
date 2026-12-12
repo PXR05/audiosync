@@ -249,10 +249,17 @@ func (p *AudioStreamProvider) ListFiles(ctx context.Context) ([]RemoteFile, erro
 	var all []RemoteFile
 	page := 1
 	for {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		u := fmt.Sprintf("%s/audio/?page=%d&limit=100&sortBy=uploadedAt&sortOrder=desc", p.cfg.BaseURL, page)
 		resp, err := p.doAuthed(ctx, http.MethodGet, u)
 		if err != nil {
 			return nil, err
+		}
+		if resp.StatusCode >= 400 {
+			resp.Body.Close()
+			return nil, fmt.Errorf("audiostream list HTTP %d", resp.StatusCode)
 		}
 		var list asAudioListResp
 		err = json.NewDecoder(resp.Body).Decode(&list)
@@ -264,6 +271,9 @@ func (p *AudioStreamProvider) ListFiles(ctx context.Context) ([]RemoteFile, erro
 			all = append(all, asFileToRemote(f))
 		}
 		if !list.HasNext || len(list.Files) == 0 {
+			break
+		}
+		if page > 1 && list.Page > 0 && list.Page < page {
 			break
 		}
 		page++

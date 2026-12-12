@@ -100,7 +100,14 @@ func AtomicWriteStream(
 }
 
 func SweepStaleTempFiles(rootDir string) {
-	_ = filepath.WalkDir(rootDir, func(p string, d fs.DirEntry, err error) error {
+	_ = SweepStaleTempFilesCtx(context.Background(), rootDir)
+}
+
+func SweepStaleTempFilesCtx(ctx context.Context, rootDir string) error {
+	return filepath.WalkDir(rootDir, func(p string, d fs.DirEntry, err error) error {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		if err != nil || d == nil {
 			return nil
 		}

@@ -11,18 +11,14 @@ import (
 	"strings"
 )
 
-// ErrCancelled is returned when the user aborts an interactive prompt (Esc or Ctrl+C).
 var ErrCancelled = errors.New("cancelled")
 
-// Option represents a selectable item in Select or MultiSelect prompts.
 type Option struct {
 	Value string
 	Label string
 	Hint  string
 }
 
-// Prompter renders a Clack-inspired guided terminal UI with interactive TTY
-// key navigation and a clean line-buffered fallback for non-TTY streams.
 type Prompter struct {
 	in          io.Reader
 	out         io.Writer
@@ -33,7 +29,6 @@ type Prompter struct {
 	theme       theme
 }
 
-// NewPrompter creates a Prompter bound to in and out.
 func NewPrompter(in io.Reader, out io.Writer, noColor bool) *Prompter {
 	inFile, inOK := in.(*os.File)
 	outFile, outOK := out.(*os.File)
@@ -98,7 +93,6 @@ func (p *Prompter) clearFrame(prevLines int) {
 	}
 }
 
-// Intro prints the top rail and header for a guided flow.
 func (p *Prompter) Intro(title, subtitle string) {
 	p.writeLine("")
 	header := p.theme.dim(p.theme.sym.cornerTop) + "  " + p.theme.accent(title)
@@ -109,13 +103,11 @@ func (p *Prompter) Intro(title, subtitle string) {
 	p.writeLine(p.rail())
 }
 
-// Outro prints the closing rail and completion message.
 func (p *Prompter) Outro(msg string) {
 	p.writeLine(p.theme.dim(p.theme.sym.cornerBottom) + "  " + p.theme.green(p.theme.sym.ok) + " " + p.theme.bold(msg))
 	p.writeLine("")
 }
 
-// Cancel prints the closing rail for a cancelled flow.
 func (p *Prompter) Cancel(msg string) {
 	if msg == "" {
 		msg = "Cancelled"
@@ -124,27 +116,22 @@ func (p *Prompter) Cancel(msg string) {
 	p.writeLine("")
 }
 
-// StepInfo prints an informational line on the guide rail.
 func (p *Prompter) StepInfo(msg string) {
 	p.writeLine(p.rail() + "  " + p.theme.dim(msg))
 }
 
-// Success prints a green checkmark status line on the guide rail.
 func (p *Prompter) Success(msg string) {
 	p.writeLine(p.rail() + "  " + p.theme.green(p.theme.sym.ok) + " " + msg)
 }
 
-// Warn prints a yellow warning status line on the guide rail.
 func (p *Prompter) Warn(msg string) {
 	p.writeLine(p.rail() + "  " + p.theme.yellow(p.theme.sym.warn) + " " + p.theme.yellow(msg))
 }
 
-// Error prints a red error status line on the guide rail.
 func (p *Prompter) Error(msg string) {
 	p.writeLine(p.rail() + "  " + p.theme.red(p.theme.sym.fail) + " " + p.theme.red(msg))
 }
 
-// Summary renders key-value pairs cleanly aligned along the guide rail.
 func (p *Prompter) Summary(rows [][2]string) {
 	if len(rows) == 0 {
 		return
@@ -171,7 +158,6 @@ func (p *Prompter) readLineTrimmed() (string, error) {
 	return strings.TrimSpace(strings.TrimRight(line, "\r\n")), nil
 }
 
-// Text prompts for a single line of text with optional default, placeholder, and validation.
 func (p *Prompter) Text(label, defaultVal, placeholder string, validate func(string) error) (string, error) {
 	hint := ""
 	if defaultVal != "" {
@@ -310,7 +296,6 @@ func (p *Prompter) Text(label, defaultVal, placeholder string, validate func(str
 	}
 }
 
-// Password prompts for a secret, masking input with bullets in interactive TTY mode.
 func (p *Prompter) Password(label string, required bool) (string, error) {
 	if !p.interactive {
 		for {
@@ -396,7 +381,6 @@ func (p *Prompter) Password(label string, required bool) (string, error) {
 	}
 }
 
-// Confirm prompts for a yes/no boolean choice.
 func (p *Prompter) Confirm(label string, defaultYes bool) (bool, error) {
 	if !p.interactive {
 		defHint := "y/N"
@@ -497,7 +481,6 @@ func (p *Prompter) Confirm(label string, defaultYes bool) (bool, error) {
 	}
 }
 
-// Select prompts the user to pick one option from options.
 func (p *Prompter) Select(label string, options []Option, defaultIdx int) (Option, error) {
 	if len(options) == 0 {
 		return Option{}, fmt.Errorf("no options available for %s", label)
@@ -640,13 +623,10 @@ func (p *Prompter) Select(label string, options []Option, defaultIdx int) (Optio
 	}
 }
 
-// MultiSelect prompts the user to toggle zero or more options from options.
 func (p *Prompter) MultiSelect(label string, options []Option) ([]Option, error) {
 	return p.MultiSelectWithDefaults(label, options, nil)
 }
 
-// MultiSelectWithDefaults prompts the user to toggle options, pre-selecting any
-// option whose Value or Label is in defaultSelected.
 func (p *Prompter) MultiSelectWithDefaults(label string, options []Option, defaultSelected []string) ([]Option, error) {
 	if len(options) == 0 {
 		return nil, nil

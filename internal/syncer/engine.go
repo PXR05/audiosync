@@ -329,7 +329,10 @@ func (e *Engine) runJob(
 	settings := e.store.Settings()
 	e.log("info", dev.ID, fmt.Sprintf("[%s] Starting sync (%d mapping(s)) -> %s", dev.Name, len(mappings), mountPath))
 
-	SweepStaleTempFiles(mountPath)
+	if err := SweepStaleTempFilesCtx(ctx, mountPath); err != nil && ctx.Err() != nil {
+		e.finishJob(job, JobCancelled, "cancelled")
+		return
+	}
 
 	manifest, err := LoadDeviceManifest(e.store.Dir(), dev.ID)
 	if err != nil {
@@ -406,6 +409,11 @@ func (e *Engine) runJob(
 	}
 
 	for _, lm := range listed {
+		if ctx.Err() != nil {
+			_ = manifest.Save()
+			e.finishJob(job, JobCancelled, "cancelled")
+			return
+		}
 		if lm.err != nil {
 			continue
 		}
@@ -421,9 +429,14 @@ func (e *Engine) runJob(
 			}
 			return false
 		}
-		plan := planMappingSync(mountPath, lm.mapping, lm.provider, plannedByMapping[lm.mapping.ID], tracked, isOwnedByOther)
+		plan := planMappingSync(ctx, mountPath, lm.mapping, lm.provider, plannedByMapping[lm.mapping.ID], tracked, isOwnedByOther)
 		for relDevice, entry := range plan.skipped {
 			manifest.SetEntry(lm.mapping.ID, relDevice, entry)
+		}
+		if ctx.Err() != nil {
+			_ = manifest.Save()
+			e.finishJob(job, JobCancelled, "cancelled")
+			return
 		}
 		skippedInitial += len(plan.skipped)
 		renameOps = append(renameOps, plan.renames...)
@@ -433,9 +446,14 @@ func (e *Engine) runJob(
 		}
 	}
 
-	renamedCount, fallbackTasks := executeRenames(mountPath, renameOps, manifest, func(level, msg string) {
+	renamedCount, fallbackTasks := executeRenames(ctx, mountPath, renameOps, manifest, func(level, msg string) {
 		e.log(level, dev.ID, fmt.Sprintf("[%s] %s", dev.Name, msg))
 	})
+	if ctx.Err() != nil {
+		_ = manifest.Save()
+		e.finishJob(job, JobCancelled, "cancelled")
+		return
+	}
 	skippedInitial += renamedCount
 	for _, ft := range fallbackTasks {
 		totalBytes += ft.file.Size
@@ -446,12 +464,22 @@ func (e *Engine) runJob(
 	}
 
 	for _, lm := range listed {
+		if ctx.Err() != nil {
+			_ = manifest.Save()
+			e.finishJob(job, JobCancelled, "cancelled")
+			return
+		}
 		if lm.err != nil || lm.mapping.SyncMode != config.SyncMirror {
 			continue
 		}
 		tracked := manifest.MappingFiles(lm.mapping.ID)
 		desired := desiredByMapping[lm.mapping.ID]
 		for relDevice := range tracked {
+			if ctx.Err() != nil {
+				_ = manifest.Save()
+				e.finishJob(job, JobCancelled, "cancelled")
+				return
+			}
 			if _, keep := desired[relDevice]; keep {
 				continue
 			}
@@ -811,9 +839,12 @@ func (e *Engine) PreviewMapping(ctx context.Context, mappingID string) (PreviewR
 		desired[p.relDevice] = struct{}{}
 	}
 
-	plan := planMappingSync(mountPath, m, prov, planned, tracked, func(rel string) bool {
+	plan := planMappingSync(ctx, mountPath, m, prov, planned, tracked, func(rel string) bool {
 		return manifest.IsOwnedByOther(m.ID, rel)
 	})
+	if ctx.Err() != nil {
+		return PreviewResult{}, ctx.Err()
+	}
 
 	res := PreviewResult{
 		MappingID: mappingID,
@@ -946,6 +977,7 @@ type mappingPlan struct {
 }
 
 func planMappingSync(
+	ctx context.Context,
 	mountPath string,
 	m config.SyncMapping,
 	prov sources.Provider,
@@ -962,6 +994,9 @@ func planMappingSync(
 	var pending []plannedFile
 
 	for _, p := range planned {
+		if ctx.Err() != nil {
+			return plan
+		}
 		rf := p.file
 		relDevice := p.relDevice
 		destPath := filepath.Join(mountPath, filepath.FromSlash(relDevice))
@@ -1002,6 +1037,9 @@ func planMappingSync(
 	}
 
 	for _, p := range pending {
+		if ctx.Err() != nil {
+			return plan
+		}
 		rf := p.file
 		destPath := filepath.Join(mountPath, filepath.FromSlash(p.relDevice))
 		convSpec := ""
@@ -1052,12 +1090,13 @@ func planMappingSync(
 }
 
 func executeRenames(
+	ctx context.Context,
 	mountPath string,
 	ops []renameOp,
 	manifest *DeviceManifest,
 	logFn func(level, msg string),
 ) (int, []syncTask) {
-	if len(ops) == 0 {
+	if len(ops) == 0 || ctx.Err() != nil {
 		return 0, nil
 	}
 
@@ -1080,6 +1119,9 @@ func executeRenames(
 	}
 
 	for _, op := range ops {
+		if ctx.Err() != nil {
+			break
+		}
 		destDir := filepath.Dir(op.newFullPath)
 		if err := os.MkdirAll(destDir, 0o755); err != nil {
 			if logFn != nil {

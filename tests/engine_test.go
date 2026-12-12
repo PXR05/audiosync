@@ -708,3 +708,100 @@ func TestConvertOpusPreservesMetadata(t *testing.T) {
 		}
 	}
 }
+
+func TestCancelDuringAudioStreamListing(t *testing.T) {
+	page2Started := make(chan struct{})
+	var once sync.Once
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/auth/login":
+			_ = json.NewEncoder(w).Encode(map[string]string{"sessionId": "tok"})
+		case "/audio/":
+			if r.URL.Query().Get("page") == "1" {
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"files": []map[string]any{
+						{"id": "1", "filename": "a.flac", "size": 10},
+					},
+					"count":   2,
+					"page":    1,
+					"hasNext": true,
+				})
+				return
+			}
+			once.Do(func() { close(page2Started) })
+			<-r.Context().Done()
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	store, err := config.OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, err := store.SaveSource(config.Source{
+		Name:    "AS",
+		Type:    config.SourceAudioStream,
+		Enabled: true,
+		AudioStream: &config.AudioStreamConfig{
+			BaseURL:  srv.URL,
+			Username: "u",
+			Password: "p",
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dev, err := store.SaveDevice(config.Device{
+		Name:       "SlowDrive",
+		CustomPath: t.TempDir(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SaveMapping(config.SyncMapping{
+		SourceID:        src.ID,
+		DeviceID:        dev.ID,
+		Enabled:         true,
+		SyncMode:        config.SyncAdditive,
+		FolderStructure: config.StructurePreserve,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	watcher := devices.NewWatcher(store, time.Hour, nil)
+	eng := syncer.NewEngine(store, watcher, nil, nil)
+	jobID, err := eng.SyncDevice(dev.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	select {
+	case <-page2Started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("timed out waiting for page 2 listing request")
+	}
+
+	eng.CancelJob(jobID)
+	jobs := waitForJobsDone(t, eng, 3*time.Second)
+	if len(jobs) != 1 || jobs[0].Status != syncer.JobCancelled {
+		t.Fatalf("expected JobCancelled, got %+v", jobs)
+	}
+}
+
+func TestSweepStaleTempFilesCtxCancel(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "stale"+syncer.TempSuffix), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := syncer.SweepStaleTempFilesCtx(ctx, dir); err == nil {
+		t.Fatal("expected context.Canceled error")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "stale"+syncer.TempSuffix)); err != nil {
+		t.Fatalf("expected stale file to remain untouched when cancelled: %v", err)
+	}
+}

@@ -205,6 +205,9 @@ func (p *SubsonicProvider) ListFiles(ctx context.Context) ([]RemoteFile, error) 
 	offset := 0
 	const pageSize = 500
 	for {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		extra := url.Values{
 			"type":   {"alphabeticalByName"},
 			"size":   {fmt.Sprintf("%d", pageSize)},
@@ -249,6 +252,9 @@ func (p *SubsonicProvider) ListFiles(ctx context.Context) ([]RemoteFile, error) 
 		go func() {
 			defer wg.Done()
 			for id := range jobs {
+				if ctx.Err() != nil {
+					return
+				}
 				env, err := p.getJSON(ctx, "getAlbum.view", url.Values{"id": {id}})
 				if err != nil {
 					results <- albumRes{err: err}

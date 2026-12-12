@@ -11,10 +11,8 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// AttachConsoleIfNeeded is a no-op on non-Windows platforms.
 func AttachConsoleIfNeeded() {}
 
-// EnsureInteractiveConsole is a no-op on non-Windows platforms.
 func EnsureInteractiveConsole() {}
 
 func pauseBeforeExitOnOwnConsole() {}

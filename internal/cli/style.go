@@ -162,13 +162,10 @@ func expandHome(p string) string {
 	return filepath.Join(home, p[2:])
 }
 
-// truncateVisible truncates s to at most maxCols visible runes while preserving
-// ANSI SGR escape sequences and appending a reset if truncated inside color.
 func truncateVisible(s string, maxCols int) string {
 	if maxCols <= 0 {
 		return ""
 	}
-	// Fast check: count visible runes.
 	vis := visibleLen(s)
 	if vis <= maxCols {
 		return s
