@@ -113,6 +113,29 @@ func (s *Screen) testSourceRow(src config.Source) {
 	})
 }
 
+func (s *Screen) checkAudioStreamSources() {
+	if s.service == nil {
+		return
+	}
+	for _, src := range s.Config.Sources {
+		source := src
+		if !source.Enabled || source.Type != config.SourceAudioStream || source.AudioStream == nil {
+			continue
+		}
+		runBG(s, func() (string, error) {
+			return s.service.CheckSourceCompatibility(source), nil
+		}, func(msg string, _ error) {
+			if msg == "" {
+				return
+			}
+			if s.testResults == nil {
+				s.testResults = make(map[string]sourceTestResult)
+			}
+			s.testResults[source.ID] = sourceTestResult{ok: false, message: msg}
+		})
+	}
+}
+
 func (s *Screen) renderSourceRows(c *ui.Context) {
 	p := pal(c)
 	for i, src := range s.Config.Sources {

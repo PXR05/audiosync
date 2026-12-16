@@ -234,6 +234,10 @@ func (s *Screen) sourceFooter(c *ui.Context) {
 					return err
 				}
 				_, err := s.service.SaveSource(src)
+				if err == nil {
+					delete(s.testResults, src.ID)
+					s.checkAudioStreamSources()
+				}
 				return err
 			})
 		})

@@ -318,6 +318,7 @@ func switchRow(c *ui.Context, on *bool, title, desc string, isFirst, isLast bool
 	if !isLast {
 		r.BorderWidth(0, 0, 1, 0).BorderColor(p.border)
 	}
+	var sw ui.Element
 	r.Children(func() {
 		ui.Column(c).Grow(1).Basis(0).Gap(2).Children(func() {
 			ui.Text(c, title).FontSize(13).TextColor(p.fgStrong)
@@ -325,9 +326,9 @@ func switchRow(c *ui.Context, on *bool, title, desc string, isFirst, isLast bool
 				ui.Text(c, desc).FontSize(12).TextColor(p.muted)
 			}
 		})
-		sharpSwitch(c, on, title)
+		sw = sharpSwitch(c, on, title)
 	})
-	return r
+	return sw
 }
 
 func segmented(c *ui.Context, options []string, selected *int, flush bool) ui.Element {

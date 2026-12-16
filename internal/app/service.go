@@ -127,6 +127,19 @@ func (s *SyncService) TestSource(src config.Source) (sources.ConnectionInfo, err
 	return prov.TestConnection(ctx)
 }
 
+func (s *SyncService) CheckSourceCompatibility(src config.Source) string {
+	if !src.Enabled || src.Type != config.SourceAudioStream || src.AudioStream == nil {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	prov := sources.NewAudioStreamProvider(*src.AudioStream)
+	if err := prov.CheckCompatibility(ctx); err != nil {
+		return err.Error()
+	}
+	return ""
+}
+
 func (s *SyncService) FetchSourcePlaylists(src config.Source) ([]sources.PlaylistOption, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()

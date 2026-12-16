@@ -76,6 +76,55 @@ func derefInt(p *float32) int {
 	return int(*p)
 }
 
+func (p *AudioStreamProvider) CheckCompatibility(ctx context.Context) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.cfg.BaseURL+"/health", nil)
+	if err != nil {
+		return nil
+	}
+	req.Header.Set("X-API-Version", "v1")
+	resp, err := p.client.Do(req)
+	if err != nil {
+		return nil
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil
+	}
+
+	var body struct {
+		Status            string   `json:"status"`
+		APIVersion        string   `json:"apiVersion"`
+		ContractVersion   string   `json:"contractVersion"`
+		SupportedVersions []string `json:"supportedVersions"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		return nil
+	}
+
+	apiVersion := body.APIVersion
+	if apiVersion == "" {
+		apiVersion = resp.Header.Get("X-API-Version")
+	}
+
+	hasV1 := apiVersion == "v1"
+	for _, v := range body.SupportedVersions {
+		if v == "v1" {
+			hasV1 = true
+			break
+		}
+	}
+	if hasV1 {
+		return nil
+	}
+	if len(body.SupportedVersions) > 0 {
+		return fmt.Errorf("AudioSync (API v1) is incompatible with server (supports %s) — update AudioSync", strings.Join(body.SupportedVersions, ", "))
+	}
+	if body.Status == "ok" {
+		return fmt.Errorf("AudioStream server is outdated (API v1 required) — update the server")
+	}
+	return nil
+}
+
 func (p *AudioStreamProvider) login(ctx context.Context) (string, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -104,6 +153,11 @@ func (p *AudioStreamProvider) loginLocked(ctx context.Context) (string, error) {
 		return "", fmt.Errorf("audiostream login read: %w", err)
 	}
 	if resp.StatusCode >= 400 {
+		if resp.StatusCode == http.StatusNotFound {
+			if compatErr := p.CheckCompatibility(ctx); compatErr != nil {
+				return "", compatErr
+			}
+		}
 		var errResp ErrorResponse
 		_ = json.Unmarshal(bodyBytes, &errResp)
 		msg := errResp.Error
@@ -170,6 +224,9 @@ func (p *AudioStreamProvider) doAuthed(ctx context.Context, method, fullURL stri
 }
 
 func (p *AudioStreamProvider) TestConnection(ctx context.Context) (ConnectionInfo, error) {
+	if err := p.CheckCompatibility(ctx); err != nil {
+		return ConnectionInfo{OK: false, Message: err.Error()}, nil
+	}
 	if _, err := p.login(ctx); err != nil {
 		return ConnectionInfo{OK: false, Message: err.Error()}, nil
 	}

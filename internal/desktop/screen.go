@@ -111,6 +111,10 @@ func (s *Screen) Init(service *app.SyncService, publish func(func()), cfg config
 	}
 }
 
+func (s *Screen) CheckSourcesOnStartup() {
+	s.checkAudioStreamSources()
+}
+
 func (s *Screen) AddLog(entry syncer.LogEntry) {
 	s.Logs = append(s.Logs, entry)
 	if len(s.Logs) > 200 {

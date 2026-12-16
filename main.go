@@ -152,7 +152,9 @@ func main() {
 
 	mygo.App.WhenReady(func() {
 		settings := store.Settings()
-		_ = mygo.App.SetOpenAtLogin(settings.OpenAtLogin)
+		if !mygo.IsDev() {
+			_ = mygo.App.SetOpenAtLogin(settings.OpenAtLogin)
+		}
 		mygo.Updater.SetPrereleases(settings.IncludePrereleases)
 
 		appTitle := "AudioSync"
@@ -176,6 +178,8 @@ func main() {
 		winMu.Lock()
 		mainWin = win
 		winMu.Unlock()
+
+		screen.CheckSourcesOnStartup()
 
 		win.OnClose(func(e *mygo.CloseEvent) {
 			winMu.RLock()

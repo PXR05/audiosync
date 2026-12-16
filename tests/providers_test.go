@@ -122,6 +122,70 @@ func TestAudioStreamContractPinned(t *testing.T) {
 	}
 }
 
+func TestAudioStreamVersionMismatch(t *testing.T) {
+	ctx := context.Background()
+
+	// 1. Outdated server (no apiVersion/supportedVersions on /health, 404 on /v1/auth/login)
+	oldSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/health" {
+			_ = json.NewEncoder(w).Encode(map[string]any{"status": "ok", "timestamp": "2026-01-01T00:00:00Z"})
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer oldSrv.Close()
+
+	oldProv := sources.NewAudioStreamProvider(config.AudioStreamConfig{BaseURL: oldSrv.URL, Username: "u", Password: "p"})
+	if err := oldProv.CheckCompatibility(ctx); err == nil {
+		t.Fatal("expected compatibility error for outdated server")
+	}
+	info, err := oldProv.TestConnection(ctx)
+	if err != nil || info.OK {
+		t.Fatalf("expected TestConnection OK=false for outdated server, got %+v err=%v", info, err)
+	}
+	if _, err := oldProv.ListFiles(ctx); err == nil {
+		t.Fatal("expected ListFiles error for outdated server")
+	}
+
+	// 2. Future v2-only server
+	v2Srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/health" {
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"status":            "ok",
+				"apiVersion":        "v2",
+				"supportedVersions": []string{"v2"},
+			})
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer v2Srv.Close()
+
+	v2Prov := sources.NewAudioStreamProvider(config.AudioStreamConfig{BaseURL: v2Srv.URL, Username: "u", Password: "p"})
+	if err := v2Prov.CheckCompatibility(ctx); err == nil {
+		t.Fatal("expected compatibility error for v2-only server")
+	}
+
+	// 3. Compatible v1 server
+	v1Srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/health" {
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"status":            "ok",
+				"apiVersion":        "v1",
+				"supportedVersions": []string{"v1"},
+			})
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer v1Srv.Close()
+
+	v1Prov := sources.NewAudioStreamProvider(config.AudioStreamConfig{BaseURL: v1Srv.URL, Username: "u", Password: "p"})
+	if err := v1Prov.CheckCompatibility(ctx); err != nil {
+		t.Fatalf("expected nil compatibility error for v1 server, got %v", err)
+	}
+}
+
 func TestSubsonicProvider(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
