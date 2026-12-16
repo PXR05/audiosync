@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"runtime"
 
-	"cymatic-sync/internal/cli"
+	"audiosync/internal/cli"
 )
 
 func main() {

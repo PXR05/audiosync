@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"cymatic-sync/internal/updater"
+	"audiosync/internal/updater"
 )
 
 func TestCompareVersions(t *testing.T) {

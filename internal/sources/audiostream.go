@@ -1,5 +1,7 @@
 package sources
 
+//go:generate go tool oapi-codegen -config oapi-codegen.yaml ../../contracts/audiostream/v1/openapi.json
+
 import (
 	"bytes"
 	"context"
@@ -14,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"cymatic-sync/internal/config"
+	"audiosync/internal/config"
 )
 
 type AudioStreamProvider struct {
@@ -32,60 +34,46 @@ func NewAudioStreamProvider(cfg config.AudioStreamConfig) *AudioStreamProvider {
 	}
 }
 
-type asLoginReq struct {
-	Username string `json:"username"`
-	Password string `json:"password"`
+type asTimestamp interface {
+	MarshalJSON() ([]byte, error)
 }
 
-type asLoginResp struct {
-	SessionID string `json:"sessionId"`
-	Error     string `json:"error"`
-	Message   string `json:"message"`
+func parseContractTime(candidates ...asTimestamp) (string, time.Time) {
+	var firstRaw string
+	for _, c := range candidates {
+		if c == nil {
+			continue
+		}
+		rawBytes, err := c.MarshalJSON()
+		if err != nil {
+			continue
+		}
+		var s string
+		if err := json.Unmarshal(rawBytes, &s); err != nil || s == "" {
+			continue
+		}
+		if firstRaw == "" {
+			firstRaw = s
+		}
+		if t := parseAudioStreamTime(s); !t.IsZero() {
+			return s, t
+		}
+	}
+	return firstRaw, time.Time{}
 }
 
-type asAudioMetadata struct {
-	Title       string `json:"title"`
-	Artist      string `json:"artist"`
-	AlbumArtist string `json:"albumArtist"`
-	Album       string `json:"album"`
-	TrackNumber int    `json:"trackNumber"`
-	DiscNumber  int    `json:"discNumber"`
-	Format      string `json:"format"`
+func derefString(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
 }
 
-type asAudioFile struct {
-	ID         string           `json:"id"`
-	Filename   string           `json:"filename"`
-	Size       int64            `json:"size"`
-	UpdatedAt  string           `json:"updatedAt"`
-	UploadedAt string           `json:"uploadedAt"`
-	Metadata   *asAudioMetadata `json:"metadata"`
-}
-
-type asAudioListResp struct {
-	Files   []asAudioFile `json:"files"`
-	Count   int           `json:"count"`
-	Page    int           `json:"page"`
-	HasNext bool          `json:"hasNext"`
-}
-
-type asPlaylistsResp struct {
-	Playlists []struct {
-		ID        string `json:"id"`
-		Name      string `json:"name"`
-		ItemCount int    `json:"itemCount"`
-	} `json:"playlists"`
-}
-
-type asPlaylistDetailResp struct {
-	Playlist struct {
-		ID    string `json:"id"`
-		Name  string `json:"name"`
-		Items []struct {
-			ID    string      `json:"id"`
-			Audio asAudioFile `json:"audio"`
-		} `json:"items"`
-	} `json:"playlist"`
+func derefInt(p *float32) int {
+	if p == nil {
+		return 0
+	}
+	return int(*p)
 }
 
 func (p *AudioStreamProvider) login(ctx context.Context) (string, error) {
@@ -95,36 +83,47 @@ func (p *AudioStreamProvider) login(ctx context.Context) (string, error) {
 }
 
 func (p *AudioStreamProvider) loginLocked(ctx context.Context) (string, error) {
-	payload, _ := json.Marshal(asLoginReq{
+	payload, _ := json.Marshal(LoginRequest{
 		Username: p.cfg.Username,
 		Password: p.cfg.Password,
 	})
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.cfg.BaseURL+"/auth/login", bytes.NewReader(payload))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.cfg.BaseURL+"/v1/auth/login", bytes.NewReader(payload))
 	if err != nil {
 		return "", err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-API-Version", "v1")
 	resp, err := p.client.Do(req)
 	if err != nil {
 		return "", err
 	}
 	defer resp.Body.Close()
 
-	var out asLoginResp
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return "", fmt.Errorf("audiostream login decode: %w", err)
+	bodyBytes, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "", fmt.Errorf("audiostream login read: %w", err)
 	}
-	if resp.StatusCode >= 400 || out.SessionID == "" {
-		msg := out.Error
+	if resp.StatusCode >= 400 {
+		var errResp ErrorResponse
+		_ = json.Unmarshal(bodyBytes, &errResp)
+		msg := errResp.Error
 		if msg == "" {
-			msg = out.Message
+			msg = derefString(errResp.Message)
 		}
 		if msg == "" {
 			msg = resp.Status
 		}
 		return "", fmt.Errorf("audiostream login failed: %s", msg)
 	}
-	p.sessionID = out.SessionID
+
+	var out AuthResponse
+	if err := json.Unmarshal(bodyBytes, &out); err != nil {
+		return "", fmt.Errorf("audiostream login decode: %w", err)
+	}
+	if out.SessionId == "" {
+		return "", fmt.Errorf("audiostream login failed: empty sessionId")
+	}
+	p.sessionID = out.SessionId
 	return p.sessionID, nil
 }
 
@@ -148,6 +147,7 @@ func (p *AudioStreamProvider) doAuthed(ctx context.Context, method, fullURL stri
 		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+sid)
+	req.Header.Set("X-API-Version", "v1")
 	resp, err := p.client.Do(req)
 	if err != nil {
 		return nil, err
@@ -163,6 +163,7 @@ func (p *AudioStreamProvider) doAuthed(ctx context.Context, method, fullURL stri
 			return nil, err
 		}
 		req2.Header.Set("Authorization", "Bearer "+sid)
+		req2.Header.Set("X-API-Version", "v1")
 		return p.client.Do(req2)
 	}
 	return resp, nil
@@ -172,7 +173,7 @@ func (p *AudioStreamProvider) TestConnection(ctx context.Context) (ConnectionInf
 	if _, err := p.login(ctx); err != nil {
 		return ConnectionInfo{OK: false, Message: err.Error()}, nil
 	}
-	resp, err := p.doAuthed(ctx, http.MethodGet, p.cfg.BaseURL+"/audio/?page=1&limit=1")
+	resp, err := p.doAuthed(ctx, http.MethodGet, p.cfg.BaseURL+"/v1/audio/?page=1&limit=1")
 	if err != nil {
 		return ConnectionInfo{OK: false, Message: err.Error()}, nil
 	}
@@ -180,20 +181,20 @@ func (p *AudioStreamProvider) TestConnection(ctx context.Context) (ConnectionInf
 	if resp.StatusCode >= 400 {
 		return ConnectionInfo{OK: false, Message: fmt.Sprintf("HTTP %d", resp.StatusCode)}, nil
 	}
-	var list asAudioListResp
+	var list AudioListResponse
 	if err := json.NewDecoder(resp.Body).Decode(&list); err != nil {
 		return ConnectionInfo{OK: false, Message: err.Error()}, nil
 	}
 	return ConnectionInfo{
 		OK:         true,
-		Message:    fmt.Sprintf("Connected (%d tracks)", list.Count),
+		Message:    fmt.Sprintf("Connected (%d tracks)", int(list.Count)),
 		ServerInfo: p.cfg.BaseURL,
-		TrackCount: list.Count,
+		TrackCount: int(list.Count),
 	}, nil
 }
 
 func (p *AudioStreamProvider) ListPlaylists(ctx context.Context) ([]PlaylistOption, error) {
-	resp, err := p.doAuthed(ctx, http.MethodGet, p.cfg.BaseURL+"/playlist/")
+	resp, err := p.doAuthed(ctx, http.MethodGet, p.cfg.BaseURL+"/v1/playlist/")
 	if err != nil {
 		return nil, err
 	}
@@ -201,23 +202,23 @@ func (p *AudioStreamProvider) ListPlaylists(ctx context.Context) ([]PlaylistOpti
 	if resp.StatusCode >= 400 {
 		return nil, fmt.Errorf("audiostream playlists HTTP %d", resp.StatusCode)
 	}
-	var out asPlaylistsResp
+	var out PlaylistListResponse
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
 		return nil, err
 	}
 	opts := make([]PlaylistOption, 0, len(out.Playlists))
 	for _, pl := range out.Playlists {
 		opts = append(opts, PlaylistOption{
-			ID:    pl.ID,
+			ID:    pl.Id,
 			Name:  pl.Name,
-			Count: pl.ItemCount,
+			Count: derefInt(pl.ItemCount),
 		})
 	}
 	return opts, nil
 }
 
 func (p *AudioStreamProvider) ListPlaylistFiles(ctx context.Context, playlistID string) ([]RemoteFile, string, error) {
-	u := fmt.Sprintf("%s/playlist/%s", p.cfg.BaseURL, url.PathEscape(playlistID))
+	u := fmt.Sprintf("%s/v1/playlist/%s", p.cfg.BaseURL, url.PathEscape(playlistID))
 	resp, err := p.doAuthed(ctx, http.MethodGet, u)
 	if err != nil {
 		return nil, "", err
@@ -226,13 +227,33 @@ func (p *AudioStreamProvider) ListPlaylistFiles(ctx context.Context, playlistID 
 	if resp.StatusCode >= 400 {
 		return nil, "", fmt.Errorf("audiostream playlist HTTP %d", resp.StatusCode)
 	}
-	var detail asPlaylistDetailResp
+	var detail PlaylistDetailResponse
 	if err := json.NewDecoder(resp.Body).Decode(&detail); err != nil {
 		return nil, "", err
 	}
 	files := make([]RemoteFile, 0, len(detail.Playlist.Items))
 	for idx, item := range detail.Playlist.Items {
-		rf := asFileToRemote(item.Audio)
+		var title, artist, album, format string
+		if item.Audio.Metadata != nil {
+			title = derefString(item.Audio.Metadata.Title)
+			artist = derefString(item.Audio.Metadata.Artist)
+			album = derefString(item.Audio.Metadata.Album)
+			format = derefString(item.Audio.Metadata.Format)
+		}
+		updatedStr, modTime := parseContractTime(&item.Audio.UploadedAt)
+		rf := buildAudioStreamRemoteFile(
+			item.Audio.Id,
+			item.Audio.Filename,
+			int64(item.Audio.Size),
+			updatedStr,
+			modTime,
+			title,
+			artist,
+			album,
+			format,
+			0,
+			0,
+		)
 		rf.PlaylistName = detail.Playlist.Name
 		rf.PlaylistIndex = idx + 1
 		files = append(files, rf)
@@ -252,7 +273,7 @@ func (p *AudioStreamProvider) ListFiles(ctx context.Context) ([]RemoteFile, erro
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		u := fmt.Sprintf("%s/audio/?page=%d&limit=100&sortBy=uploadedAt&sortOrder=desc", p.cfg.BaseURL, page)
+		u := fmt.Sprintf("%s/v1/audio/?page=%d&limit=100&sortBy=uploadedAt&sortOrder=desc", p.cfg.BaseURL, page)
 		resp, err := p.doAuthed(ctx, http.MethodGet, u)
 		if err != nil {
 			return nil, err
@@ -261,19 +282,45 @@ func (p *AudioStreamProvider) ListFiles(ctx context.Context) ([]RemoteFile, erro
 			resp.Body.Close()
 			return nil, fmt.Errorf("audiostream list HTTP %d", resp.StatusCode)
 		}
-		var list asAudioListResp
+		var list AudioListResponse
 		err = json.NewDecoder(resp.Body).Decode(&list)
 		resp.Body.Close()
 		if err != nil {
 			return nil, err
 		}
 		for _, f := range list.Files {
-			all = append(all, asFileToRemote(f))
+			var title, artist, album, format string
+			var trackNo, discNo int
+			if f.Metadata != nil {
+				title = derefString(f.Metadata.Title)
+				artist = derefString(f.Metadata.AlbumArtist)
+				if artist == "" {
+					artist = derefString(f.Metadata.Artist)
+				}
+				album = derefString(f.Metadata.Album)
+				trackNo = derefInt(f.Metadata.TrackNumber)
+				discNo = derefInt(f.Metadata.DiscNumber)
+				format = derefString(f.Metadata.Format)
+			}
+			updatedStr, modTime := parseContractTime(&f.UpdatedAt, &f.UploadedAt)
+			all = append(all, buildAudioStreamRemoteFile(
+				f.Id,
+				f.Filename,
+				int64(f.Size),
+				updatedStr,
+				modTime,
+				title,
+				artist,
+				album,
+				format,
+				trackNo,
+				discNo,
+			))
 		}
 		if !list.HasNext || len(list.Files) == 0 {
 			break
 		}
-		if page > 1 && list.Page > 0 && list.Page < page {
+		if page > 1 && int(list.Page) > 0 && int(list.Page) < page {
 			break
 		}
 		page++
@@ -281,25 +328,19 @@ func (p *AudioStreamProvider) ListFiles(ctx context.Context) ([]RemoteFile, erro
 	return all, nil
 }
 
-func asFileToRemote(f asAudioFile) RemoteFile {
-	ext := filepath.Ext(f.Filename)
-	var title, artist, album, format string
-	var trackNo, discNo int
-	if f.Metadata != nil {
-		title = f.Metadata.Title
-		artist = f.Metadata.AlbumArtist
-		if artist == "" {
-			artist = f.Metadata.Artist
-		}
-		album = f.Metadata.Album
-		trackNo = f.Metadata.TrackNumber
-		discNo = f.Metadata.DiscNumber
-		format = f.Metadata.Format
-	}
+func buildAudioStreamRemoteFile(
+	id, filename string,
+	size int64,
+	updatedAt string,
+	modTime time.Time,
+	title, artist, album, format string,
+	trackNo, discNo int,
+) RemoteFile {
+	ext := filepath.Ext(filename)
 	if ext == "" && format != "" {
 		ext = "." + strings.ToLower(format)
 	}
-	displayName := f.Filename
+	displayName := filename
 	if title != "" {
 		if artist != "" {
 			displayName = fmt.Sprintf("%s - %s%s", SanitizePathSegment(artist), SanitizePathSegment(title), ext)
@@ -311,14 +352,13 @@ func asFileToRemote(f asAudioFile) RemoteFile {
 	if artist != "" && album != "" {
 		relPath = path.Join(SanitizePathSegment(artist), SanitizePathSegment(album), displayName)
 	}
-	modTime := parseAudioStreamTime(f.UpdatedAt, f.UploadedAt)
-	checksum := fmt.Sprintf("%s:%s:%d", f.ID, f.UpdatedAt, f.Size)
+	checksum := fmt.Sprintf("%s:%s:%d", id, updatedAt, size)
 
 	return RemoteFile{
-		ID:          f.ID,
+		ID:          id,
 		RelPath:     relPath,
 		Filename:    displayName,
-		Size:        f.Size,
+		Size:        size,
 		ModTime:     modTime,
 		Checksum:    checksum,
 		Title:       title,
@@ -346,7 +386,7 @@ func parseAudioStreamTime(candidates ...string) time.Time {
 }
 
 func (p *AudioStreamProvider) OpenFile(ctx context.Context, file RemoteFile) (io.ReadCloser, int64, error) {
-	u := fmt.Sprintf("%s/audio/%s/stream", p.cfg.BaseURL, url.PathEscape(file.ID))
+	u := fmt.Sprintf("%s/v1/audio/%s/stream", p.cfg.BaseURL, url.PathEscape(file.ID))
 	resp, err := p.doAuthed(ctx, http.MethodGet, u)
 	if err != nil {
 		return nil, 0, err

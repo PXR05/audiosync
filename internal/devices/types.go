@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"cymatic-sync/internal/config"
+	"audiosync/internal/config"
 )
 
 const markerFilename = ".syncpixel-device.json"

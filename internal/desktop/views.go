@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"time"
 
-	"cymatic-sync/internal/app"
-	"cymatic-sync/internal/config"
-	"cymatic-sync/internal/devices"
-	"cymatic-sync/internal/sources"
+	"audiosync/internal/app"
+	"audiosync/internal/config"
+	"audiosync/internal/devices"
+	"audiosync/internal/sources"
 	"github.com/egoist/mygo/ui"
 )
 

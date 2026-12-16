@@ -54,7 +54,7 @@ func main() {
 			fmt.Sprintf(`-X "github.com/egoist/mygo.packageName=%s"`, cfg.Name),
 			fmt.Sprintf(`-X "github.com/egoist/mygo.packageVersion=%s"`, cfg.Version),
 			fmt.Sprintf(`-X "github.com/egoist/mygo.packageIdentifier=%s"`, cfg.Identifier),
-			fmt.Sprintf(`-X "cymatic-sync/internal/updater.BuildVersion=%s"`, cfg.Version),
+			fmt.Sprintf(`-X "audiosync/internal/updater.BuildVersion=%s"`, cfg.Version),
 		}
 
 		if cfg.Updates != nil && cfg.Updates.PublicKey != "" {

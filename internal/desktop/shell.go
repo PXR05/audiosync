@@ -4,8 +4,9 @@ import (
 	"fmt"
 	"time"
 
-	"cymatic-sync/internal/syncer"
-	"cymatic-sync/internal/updater"
+	"audiosync/internal/syncer"
+	"audiosync/internal/updater"
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -63,6 +64,11 @@ func (s *Screen) titlebar(c *ui.Context) {
 			}
 			ui.Box(c).Size(12, 12).Radius(6).Background(ui.Hex("#ffffff")).Border(1, dotBorder).Shrink(0)
 			ui.Text(c, "AUDIOSYNC").SingleLine().FontSize(11).Bold().LetterSpacing(1.1).TextColor(p.fgStrong)
+			if mygo.IsDev() {
+				ui.Row(c).Padding(2, 6).Margin(0, 0, 0, 2).Background(p.warnSoft).Border(1, p.warn).Children(func() {
+					ui.Text(c, "DEV").SingleLine().FontSize(9.5).Bold().LetterSpacing(0.6).TextColor(p.warn)
+				})
+			}
 			if hasUpdate {
 				ui.Row(c).Padding(2, 6).Margin(0, 0, 0, 2).Background(p.liveSoft).Border(1, p.live).Children(func() {
 					ui.Text(c, "UPDATE").SingleLine().FontSize(9.5).Bold().LetterSpacing(0.6).TextColor(p.live)

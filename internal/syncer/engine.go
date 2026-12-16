@@ -12,9 +12,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"cymatic-sync/internal/config"
-	"cymatic-sync/internal/devices"
-	"cymatic-sync/internal/sources"
+	"audiosync/internal/config"
+	"audiosync/internal/devices"
+	"audiosync/internal/sources"
 	"github.com/google/uuid"
 )
 

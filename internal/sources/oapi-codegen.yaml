@@ -1,0 +1,6 @@
+package: sources
+output: audiostream_contract_gen.go
+generate:
+  models: true
+output-options:
+  skip-prune: true

@@ -1,7 +1,7 @@
 package desktop
 
 import (
-	"cymatic-sync/internal/config"
+	"audiosync/internal/config"
 	"github.com/egoist/mygo/ui"
 )
 

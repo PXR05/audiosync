@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"cymatic-sync/internal/config"
-	"cymatic-sync/internal/sources"
+	"audiosync/internal/config"
+	"audiosync/internal/sources"
 )
 
 type FFmpegStatus struct {

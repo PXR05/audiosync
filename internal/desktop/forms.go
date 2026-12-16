@@ -5,10 +5,10 @@ import (
 	"slices"
 	"strings"
 
-	"cymatic-sync/internal/app"
-	"cymatic-sync/internal/config"
-	"cymatic-sync/internal/sources"
-	"cymatic-sync/internal/syncer"
+	"audiosync/internal/app"
+	"audiosync/internal/config"
+	"audiosync/internal/sources"
+	"audiosync/internal/syncer"
 	"github.com/egoist/mygo/ui"
 )
 

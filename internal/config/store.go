@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/egoist/mygo"
 	"github.com/google/uuid"
 )
 
@@ -24,6 +25,9 @@ func DefaultConfigDir() (string, error) {
 	base, err := os.UserConfigDir()
 	if err != nil {
 		return "", err
+	}
+	if mygo.IsDev() {
+		return filepath.Join(base, "AudioSync-Dev"), nil
 	}
 	dir := filepath.Join(base, "AudioSync")
 

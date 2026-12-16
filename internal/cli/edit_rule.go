@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"cymatic-sync/internal/config"
+	"audiosync/internal/config"
 )
 
 func (r *Runner) editRuleWizard(p *Prompter, store *config.Store, withIntro bool) error {

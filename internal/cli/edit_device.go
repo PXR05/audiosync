@@ -5,8 +5,8 @@ import (
 	"os"
 	"strings"
 
-	"cymatic-sync/internal/config"
-	"cymatic-sync/internal/devices"
+	"audiosync/internal/config"
+	"audiosync/internal/devices"
 )
 
 func (r *Runner) editDeviceWizard(p *Prompter, store *config.Store, withIntro bool) error {

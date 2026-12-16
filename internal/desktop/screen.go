@@ -5,12 +5,12 @@ import (
 	"strings"
 	"time"
 
-	"cymatic-sync/internal/app"
-	"cymatic-sync/internal/config"
-	"cymatic-sync/internal/devices"
-	"cymatic-sync/internal/sources"
-	"cymatic-sync/internal/syncer"
-	"cymatic-sync/internal/updater"
+	"audiosync/internal/app"
+	"audiosync/internal/config"
+	"audiosync/internal/devices"
+	"audiosync/internal/sources"
+	"audiosync/internal/syncer"
+	"audiosync/internal/updater"
 	"github.com/egoist/mygo/ui"
 )
 

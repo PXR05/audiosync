@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"cymatic-sync/internal/config"
+	"audiosync/internal/config"
 )
 
 func TestStore_AutoCheckUpdatesDefaultsAndPersistence(t *testing.T) {
@@ -40,5 +40,24 @@ func TestStore_AutoCheckUpdatesDefaultsAndPersistence(t *testing.T) {
 	}
 	if !s2.Settings().IncludePrereleases {
 		t.Fatal("expected IncludePrereleases to stay true after reload")
+	}
+}
+
+func TestDefaultConfigDir_DevVsProduction(t *testing.T) {
+	devDir, err := config.DefaultConfigDir()
+	if err != nil {
+		t.Fatalf("DefaultConfigDir (dev): %v", err)
+	}
+	if filepath.Base(devDir) != "AudioSync-Dev" {
+		t.Fatalf("expected AudioSync-Dev in dev, got %q", devDir)
+	}
+
+	t.Setenv("MYGO_ENV", "production")
+	prodDir, err := config.DefaultConfigDir()
+	if err != nil {
+		t.Fatalf("DefaultConfigDir (prod): %v", err)
+	}
+	if filepath.Base(prodDir) != "AudioSync" {
+		t.Fatalf("expected AudioSync in production, got %q", prodDir)
 	}
 }

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"cymatic-sync/internal/config"
-	"cymatic-sync/internal/syncer"
+	"audiosync/internal/config"
+	"audiosync/internal/syncer"
 )
 
 func fmtBytes(bytes uint64) string {

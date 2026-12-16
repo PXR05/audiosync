@@ -5,8 +5,8 @@ import (
 	"os"
 	"strings"
 
-	"cymatic-sync/internal/config"
-	"cymatic-sync/internal/devices"
+	"audiosync/internal/config"
+	"audiosync/internal/devices"
 )
 
 func (r *Runner) runList(rest []string) int {

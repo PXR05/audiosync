@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"cymatic-sync/internal/config"
+	"audiosync/internal/config"
 	"github.com/hirochachacha/go-smb2"
 )
 

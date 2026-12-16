@@ -8,13 +8,13 @@ import (
 	"sync"
 	"time"
 
-	"cymatic-sync/internal/app"
-	"cymatic-sync/internal/cli"
-	"cymatic-sync/internal/config"
-	"cymatic-sync/internal/desktop"
-	"cymatic-sync/internal/devices"
-	"cymatic-sync/internal/syncer"
-	"cymatic-sync/internal/updater"
+	"audiosync/internal/app"
+	"audiosync/internal/cli"
+	"audiosync/internal/config"
+	"audiosync/internal/desktop"
+	"audiosync/internal/devices"
+	"audiosync/internal/syncer"
+	"audiosync/internal/updater"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
@@ -155,9 +155,13 @@ func main() {
 		_ = mygo.App.SetOpenAtLogin(settings.OpenAtLogin)
 		mygo.Updater.SetPrereleases(settings.IncludePrereleases)
 
+		appTitle := "AudioSync"
+		if mygo.IsDev() {
+			appTitle = "AudioSync (Dev)"
+		}
 		startHidden := forceMinimized || settings.StartMinimized || mygo.App.WasOpenedAtLogin()
 		win := mygo.NewWindow(mygo.WindowOptions{
-			Title:           "AudioSync",
+			Title:           appTitle,
 			Width:           1120,
 			Height:          760,
 			MinWidth:        800,
@@ -185,7 +189,7 @@ func main() {
 
 		trayMenu := mygo.NewMenu([]*mygo.MenuItem{
 			{
-				Label: "Open AudioSync",
+				Label: "Open " + appTitle,
 				Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
 					showMainWin()
 				},
@@ -212,7 +216,7 @@ func main() {
 			ID:             "audiosync-tray",
 			Icon:           app.TrayIconPNG(),
 			IconIsTemplate: false,
-			ToolTip:        "AudioSync",
+			ToolTip:        appTitle,
 			Menu:           trayMenu,
 		})
 		if err != nil {

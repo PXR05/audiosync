@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"cymatic-sync/internal/config"
-	"cymatic-sync/internal/updater"
+	"audiosync/internal/config"
+	"audiosync/internal/updater"
 )
 
 func (r *Runner) runUpdate(rest []string) int {

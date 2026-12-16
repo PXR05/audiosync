@@ -7,7 +7,7 @@ import (
 	"syscall"
 	"testing"
 
-	"cymatic-sync/internal/syncer"
+	"audiosync/internal/syncer"
 	"golang.org/x/sys/windows"
 )
 

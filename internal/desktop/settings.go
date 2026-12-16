@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"cymatic-sync/internal/config"
-	"cymatic-sync/internal/updater"
+	"audiosync/internal/config"
+	"audiosync/internal/updater"
 
 	"github.com/egoist/mygo/ui"
 )

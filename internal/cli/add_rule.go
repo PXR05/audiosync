@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"cymatic-sync/internal/config"
-	"cymatic-sync/internal/sources"
+	"audiosync/internal/config"
+	"audiosync/internal/sources"
 )
 
 func (r *Runner) addRuleWizard(p *Prompter, store *config.Store, withIntro bool) error {

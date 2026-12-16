@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"cymatic-sync/internal/syncer"
+	"audiosync/internal/syncer"
 )
 
 type failingReader struct {

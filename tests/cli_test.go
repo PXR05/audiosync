@@ -8,12 +8,12 @@ import (
 	"strings"
 	"testing"
 
-	"cymatic-sync/internal/cli"
-	"cymatic-sync/internal/config"
-	"cymatic-sync/internal/devices"
-	"cymatic-sync/internal/sources"
-	"cymatic-sync/internal/syncer"
-	"cymatic-sync/internal/updater"
+	"audiosync/internal/cli"
+	"audiosync/internal/config"
+	"audiosync/internal/devices"
+	"audiosync/internal/sources"
+	"audiosync/internal/syncer"
+	"audiosync/internal/updater"
 )
 
 func newTestRunner(t *testing.T, input string) (*cli.Runner, *bytes.Buffer, *bytes.Buffer, string) {

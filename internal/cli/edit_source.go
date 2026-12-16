@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"cymatic-sync/internal/config"
+	"audiosync/internal/config"
 )
 
 func (r *Runner) editSourceWizard(p *Prompter, store *config.Store, withIntro bool) error {

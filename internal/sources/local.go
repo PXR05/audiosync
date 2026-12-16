@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"cymatic-sync/internal/config"
+	"audiosync/internal/config"
 )
 
 type LocalProvider struct {

@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"cymatic-sync/internal/config"
+	"audiosync/internal/config"
 )
 
 type ChangeCallback func(statuses []DeviceStatus, detected []DetectedVolume, attachedIDs, detachedIDs []string)

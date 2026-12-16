@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"cymatic-sync/internal/config"
-	"cymatic-sync/internal/devices"
+	"audiosync/internal/config"
+	"audiosync/internal/devices"
 	"github.com/google/uuid"
 )
 

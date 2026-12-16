@@ -10,16 +10,19 @@ import (
 	"path/filepath"
 	"testing"
 
-	"cymatic-sync/internal/config"
-	"cymatic-sync/internal/sources"
+	"audiosync/internal/config"
+	"audiosync/internal/sources"
 )
 
 func TestAudioStreamProvider(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-API-Version") != "v1" {
+			t.Errorf("expected X-API-Version=v1, got %q", r.Header.Get("X-API-Version"))
+		}
 		switch r.URL.Path {
-		case "/auth/login":
+		case "/v1/auth/login":
 			_ = json.NewEncoder(w).Encode(map[string]any{"sessionId": "sess-123"})
-		case "/audio/":
+		case "/v1/audio/":
 			if r.Header.Get("Authorization") != "Bearer sess-123" {
 				w.WriteHeader(http.StatusUnauthorized)
 				return
@@ -39,15 +42,20 @@ func TestAudioStreamProvider(t *testing.T) {
 						},
 					},
 				},
-				"count":   1,
-				"page":    1,
-				"hasNext": false,
+				"deletedIds": []string{},
+				"count":      1,
+				"page":       1,
+				"limit":      100,
+				"totalPages": 1,
+				"hasNext":    false,
+				"hasPrev":    false,
 			})
-		case "/playlist/":
+		case "/v1/playlist/":
 			_ = json.NewEncoder(w).Encode(map[string]any{
-				"playlists": []map[string]any{{"id": "pl1", "name": "Favorites", "itemCount": 1}},
+				"playlists":  []map[string]any{{"id": "pl1", "name": "Favorites", "itemCount": 1}},
+				"deletedIds": []string{},
 			})
-		case "/audio/trk1/stream":
+		case "/v1/audio/trk1/stream":
 			_, _ = w.Write([]byte("0123456789"))
 		default:
 			w.WriteHeader(http.StatusNotFound)
@@ -82,6 +90,35 @@ func TestAudioStreamProvider(t *testing.T) {
 	data, _ := io.ReadAll(rc)
 	if string(data) != "0123456789" {
 		t.Fatalf("unexpected stream data: %q", data)
+	}
+}
+
+func TestAudioStreamContractPinned(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "contracts", "audiostream", "v1", "openapi.json"))
+	if err != nil {
+		t.Fatalf("read vendored contract: %v", err)
+	}
+	var spec struct {
+		OpenAPI string         `json:"openapi"`
+		Paths   map[string]any `json:"paths"`
+	}
+	if err := json.Unmarshal(raw, &spec); err != nil {
+		t.Fatalf("parse vendored contract: %v", err)
+	}
+	if spec.OpenAPI != "3.0.3" {
+		t.Fatalf("expected openapi 3.0.3, got %q", spec.OpenAPI)
+	}
+	for _, requiredPath := range []string{
+		"/v1/capabilities",
+		"/v1/auth/login",
+		"/v1/audio/",
+		"/v1/playlist/",
+		"/v1/playlist/{id}",
+		"/v1/audio/{id}/stream",
+	} {
+		if _, ok := spec.Paths[requiredPath]; !ok {
+			t.Fatalf("vendored contract missing path %s", requiredPath)
+		}
 	}
 }
 

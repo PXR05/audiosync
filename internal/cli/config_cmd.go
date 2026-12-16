@@ -8,7 +8,7 @@ import (
 	"runtime"
 	"strings"
 
-	"cymatic-sync/internal/config"
+	"audiosync/internal/config"
 )
 
 func (r *Runner) runConfig(rest []string) int {

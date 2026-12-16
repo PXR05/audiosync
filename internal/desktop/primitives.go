@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"cymatic-sync/internal/devices"
+	"audiosync/internal/devices"
 
 	"github.com/egoist/mygo/ui"
 )

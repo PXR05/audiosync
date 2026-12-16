@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"cymatic-sync/internal/config"
-	"cymatic-sync/internal/devices"
-	"cymatic-sync/internal/sources"
-	"cymatic-sync/internal/syncer"
+	"audiosync/internal/config"
+	"audiosync/internal/devices"
+	"audiosync/internal/sources"
+	"audiosync/internal/syncer"
 )
 
 func waitForJobsDone(t *testing.T, eng *syncer.Engine, timeout time.Duration) []syncer.SyncJob {
@@ -338,10 +338,10 @@ func newMockASServer(playlistName string, items []mockASTrack) *mockASServer {
 		streamCounts: make(map[string]int),
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("/auth/login", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/v1/auth/login", func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"sessionId": "tok"})
 	})
-	mux.HandleFunc("/playlist/", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/v1/playlist/", func(w http.ResponseWriter, r *http.Request) {
 		m.mu.Lock()
 		defer m.mu.Unlock()
 		plItems := make([]map[string]any, 0, len(m.items))
@@ -370,8 +370,8 @@ func newMockASServer(playlistName string, items []mockASTrack) *mockASServer {
 			},
 		})
 	})
-	mux.HandleFunc("/audio/", func(w http.ResponseWriter, r *http.Request) {
-		trimmed := strings.TrimPrefix(r.URL.Path, "/audio/")
+	mux.HandleFunc("/v1/audio/", func(w http.ResponseWriter, r *http.Request) {
+		trimmed := strings.TrimPrefix(r.URL.Path, "/v1/audio/")
 		if !strings.HasSuffix(trimmed, "/stream") {
 			http.NotFound(w, r)
 			return
@@ -715,9 +715,9 @@ func TestCancelDuringAudioStreamListing(t *testing.T) {
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/auth/login":
+		case "/v1/auth/login":
 			_ = json.NewEncoder(w).Encode(map[string]string{"sessionId": "tok"})
-		case "/audio/":
+		case "/v1/audio/":
 			if r.URL.Query().Get("page") == "1" {
 				_ = json.NewEncoder(w).Encode(map[string]any{
 					"files": []map[string]any{

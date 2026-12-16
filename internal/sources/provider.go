@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"cymatic-sync/internal/config"
+	"audiosync/internal/config"
 )
 
 type RemoteFile struct {
