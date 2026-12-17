@@ -5,7 +5,10 @@ on:
     branches: [main]
     paths:
       - docs/**
+      - mygo.json
       - .github/workflows/pages.yml
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -25,6 +28,20 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
+      - name: Sync latest release metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if release_json=$(gh api "repos/${GH_REPO}/releases/latest" 2>/dev/null); then
+            echo "$release_json" | jq '{tag_name: .tag_name, assets: [.assets[] | {name: .name, browser_download_url: .browser_download_url}]}' > docs/release.json
+            tag=$(echo "$release_json" | jq -r '.tag_name // empty')
+          fi
+          if [ -z "${tag:-}" ]; then
+            tag="v$(jq -r '.version' mygo.json)"
+            jq -n --arg tag "$tag" '{tag_name: $tag, assets: []}' > docs/release.json
+          fi
+          sed -i "s|<span class=\"version-pill\" id=\"latest-version\">[^<]*</span>|<span class=\"version-pill\" id=\"latest-version\">${tag}</span>|" docs/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

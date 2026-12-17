@@ -199,18 +199,183 @@
       .catch(() => {});
   }
 
-  fetch(apiUrl, { headers: { Accept: "application/vnd.github+json" } })
-    .then((res) => (res.ok ? res.json() : null))
-    .then((release) => {
-      if (!release || !release.tag_name) return;
+  const cacheKey = "audiosync:latest-release";
+  const cacheTtlMs = 10 * 60 * 1000;
 
-      if (versionEl) {
-        versionEl.textContent = release.tag_name;
+  function applyRelease(release) {
+    if (!release || !release.tag_name) return false;
+    if (versionEl) {
+      versionEl.textContent = release.tag_name;
+    }
+    releaseAssets = Array.isArray(release.assets) ? release.assets : [];
+    render();
+    return true;
+  }
+
+  let hasFreshCache = false;
+  try {
+    const raw = sessionStorage.getItem(cacheKey);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Date.now() - parsed.ts < cacheTtlMs && applyRelease(parsed.release)) {
+        hasFreshCache = true;
       }
+    }
+  } catch {}
 
-      releaseAssets = Array.isArray(release.assets) ? release.assets : [];
+  if (!hasFreshCache) {
+    fetch(apiUrl, { headers: { Accept: "application/vnd.github+json" } })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((release) => {
+        if (!release || !release.tag_name) return null;
+        applyRelease(release);
+        try {
+          const compact = {
+            tag_name: release.tag_name,
+            assets: (Array.isArray(release.assets) ? release.assets : []).map((a) => ({
+              name: a.name,
+              browser_download_url: a.browser_download_url,
+            })),
+          };
+          sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), release: compact }));
+        } catch {}
+        return release;
+      })
+      .then((release) => {
+        if (release) return null;
+        return fetch("release.json", { cache: "no-cache" })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((snapshot) => {
+            applyRelease(snapshot);
+          });
+      })
+      .catch(() => {
+        fetch("release.json", { cache: "no-cache" })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((snapshot) => {
+            applyRelease(snapshot);
+          })
+          .catch(() => {});
+      });
+  }
 
-      render();
-    })
-    .catch(() => {});
+  function initRulesFlow() {
+    const flow = document.getElementById("rules-flow");
+    const desktopStreamsGroup = document.getElementById("rf-streams-desktop");
+    const mobileStreamsGroup = document.getElementById("rf-streams-mobile");
+    const ambientPaths = Array.from(document.querySelectorAll(".rf-ambient"));
+    if (!flow || !desktopStreamsGroup || !mobileStreamsGroup) return;
+
+    const desktopIncomingD = {
+      audiostream: "M 0 36 C 170 40, 320 138, 520 150",
+      subsonic: "M 0 98 C 165 100, 335 148, 520 155",
+      jellyfin: "M 0 160 L 520 160",
+      local: "M 0 222 C 165 220, 335 172, 520 165",
+      smb: "M 0 284 C 170 280, 320 182, 520 170",
+    };
+
+    const mobileIncomingD = {
+      audiostream: "M 66 0 L 66 40 C 66 150, 160 205, 170 270",
+      subsonic: "M 180 0 V 270",
+      jellyfin: "M 294 0 L 294 40 C 294 150, 200 205, 190 270",
+      local: "M 114 0 L 114 104 C 114 185, 168 220, 175 270",
+      smb: "M 246 0 L 246 104 C 246 185, 192 220, 185 270",
+    };
+
+    const desktopDeviceX = { walkman: 700, car: 830, hiby: 960 };
+    const mobileDeviceY = { walkman: 374, car: 442, hiby: 510 };
+
+    const combos = [
+      { source: "subsonic", device: "walkman" },
+      { source: "smb", device: "walkman" },
+      { source: "audiostream", device: "car" },
+      { source: "local", device: "car" },
+      { source: "subsonic", device: "hiby" },
+      { source: "jellyfin", device: "hiby" },
+    ];
+
+    function configureRun(path, pulseLen, speedPx, delaySec, fallbackLen) {
+      let len = 0;
+      try {
+        len = path.getTotalLength();
+      } catch {}
+      if (!len || !Number.isFinite(len)) len = fallbackLen;
+      path.setAttribute("stroke-dasharray", `${pulseLen} ${Math.ceil(len + pulseLen)}`);
+      path.style.setProperty("--from", String(pulseLen));
+      path.style.setProperty("--to", String(-Math.ceil(len)));
+      path.style.setProperty("--dur", `${(len / speedPx).toFixed(2)}s`);
+      path.style.setProperty("--delay", `${delaySec.toFixed(2)}s`);
+    }
+
+    const desktopStreams = combos.map((c, i) => {
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("class", "rf-stream");
+      path.setAttribute("d", `${desktopIncomingD[c.source]} L 520 160 H ${desktopDeviceX[c.device]}`);
+      desktopStreamsGroup.appendChild(path);
+      return { path, i };
+    });
+
+    const mobileStreams = combos.map((c, i) => {
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("class", "rf-stream");
+      path.setAttribute("d", `${mobileIncomingD[c.source]} L 180 270 V ${mobileDeviceY[c.device]}`);
+      mobileStreamsGroup.appendChild(path);
+      return { path, i };
+    });
+
+    function measureAll() {
+      ambientPaths.forEach((path, i) => {
+        const isMobile = Boolean(path.closest(".rf-svg-mobile"));
+        configureRun(path, isMobile ? 55 : 70, 240, -(i * 0.55), isMobile ? 260 : 480);
+      });
+      desktopStreams.forEach(({ path, i }) => configureRun(path, 110, 340, -(i * 0.65), 820));
+      mobileStreams.forEach(({ path, i }) => configureRun(path, 85, 260, -(i * 0.55), 500));
+    }
+
+    const motionMq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const mobileMq = window.matchMedia("(max-width: 760px)");
+    mobileMq.addEventListener?.("change", measureAll);
+
+    let primaryIdx = 0;
+    let secondaryIdx = 2;
+    let timerId = 0;
+
+    function applyState() {
+      [desktopStreams, mobileStreams].forEach((list) => {
+        list.forEach(({ path, i }) => {
+          path.classList.toggle("is-active", i === primaryIdx);
+          path.classList.toggle("is-secondary", i === secondaryIdx && i !== primaryIdx);
+        });
+      });
+    }
+
+    function pickRandomNext() {
+      const candidates = combos
+        .map((c, i) => ({ c, i }))
+        .filter(({ i }) => i !== primaryIdx && i !== secondaryIdx);
+      const pool = candidates.length ? candidates : combos.map((c, i) => ({ c, i })).filter(({ i }) => i !== primaryIdx);
+      const distinct = pool.filter(
+        ({ c }) => c.source !== combos[primaryIdx].source && c.device !== combos[primaryIdx].device
+      );
+      const list = distinct.length ? distinct : pool;
+      return list[Math.floor(Math.random() * list.length)].i;
+    }
+
+    function scheduleNext() {
+      clearTimeout(timerId);
+      if (motionMq.matches) return;
+      timerId = window.setTimeout(() => {
+        secondaryIdx = primaryIdx;
+        primaryIdx = pickRandomNext();
+        applyState();
+        scheduleNext();
+      }, 3400);
+    }
+
+    measureAll();
+    applyState();
+    scheduleNext();
+  }
+
+  initRulesFlow();
 })();

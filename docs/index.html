@@ -41,8 +41,8 @@
 
         <div class="hero-right">
           <p class="hero-sub">
-            Copy playlists, albums, and folders from Navidrome, Jellyfin, SMB, or local libraries to any USB player or
-            SD card.
+            Copy playlists, albums, and folders from AudioStream, Navidrome, Jellyfin, SMB, or local libraries to any
+            USB player or SD card.
           </p>
 
           <div class="split-download" id="dl-split">
@@ -98,88 +98,274 @@
         </div>
       </div>
 
+      <div class="rules-flow" id="rules-flow" role="region" aria-label="Sync rule combinations">
+        <div class="rf-aura" aria-hidden="true"></div>
+        <div class="rf-canvas" id="rf-canvas">
+          <svg class="rf-svg rf-svg-desktop" id="rf-svg-desktop" viewBox="0 0 1040 320" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="rf-fade-left" x1="0" y1="0" x2="520" y2="0" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="currentColor" stop-opacity="0" />
+                <stop offset="16%" stop-color="currentColor" stop-opacity="1" />
+                <stop offset="100%" stop-color="currentColor" stop-opacity="1" />
+              </linearGradient>
+              <linearGradient id="rf-fade-right" x1="520" y1="0" x2="1040" y2="0" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="currentColor" stop-opacity="1" />
+                <stop offset="85%" stop-color="currentColor" stop-opacity="1" />
+                <stop offset="100%" stop-color="currentColor" stop-opacity="0" />
+              </linearGradient>
+            </defs>
+
+            <path class="rf-line-in" stroke="url(#rf-fade-left)" d="M 0 36 C 170 40, 320 138, 520 150" />
+            <path class="rf-line-in" stroke="url(#rf-fade-left)" d="M 0 98 C 165 100, 335 148, 520 155" />
+            <path class="rf-line-in" stroke="url(#rf-fade-left)" d="M 0 160 L 520 160" />
+            <path class="rf-line-in" stroke="url(#rf-fade-left)" d="M 0 222 C 165 220, 335 172, 520 165" />
+            <path class="rf-line-in" stroke="url(#rf-fade-left)" d="M 0 284 C 170 280, 320 182, 520 170" />
+
+            <g class="rf-ambient-layer">
+              <path class="rf-ambient" d="M 0 36 C 170 40, 320 138, 520 150" />
+              <path class="rf-ambient" d="M 0 98 C 165 100, 335 148, 520 155" />
+              <path class="rf-ambient" d="M 0 160 L 520 160" />
+              <path class="rf-ambient" d="M 0 222 C 165 220, 335 172, 520 165" />
+              <path class="rf-ambient" d="M 0 284 C 170 280, 320 182, 520 170" />
+              <path class="rf-ambient" d="M 520 160 H 1040" />
+            </g>
+
+            <g class="rf-streams" id="rf-streams-desktop"></g>
+
+            <path class="rf-line-out" stroke="url(#rf-fade-right)" d="M 520 160 H 1040" />
+          </svg>
+
+          <svg class="rf-svg rf-svg-mobile" id="rf-svg-mobile" viewBox="0 0 360 540" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="rf-fade-top" x1="0" y1="0" x2="0" y2="270" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="currentColor" stop-opacity="0" />
+                <stop offset="16%" stop-color="currentColor" stop-opacity="1" />
+                <stop offset="100%" stop-color="currentColor" stop-opacity="1" />
+              </linearGradient>
+              <linearGradient id="rf-fade-bottom" x1="0" y1="270" x2="0" y2="540" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="currentColor" stop-opacity="1" />
+                <stop offset="86%" stop-color="currentColor" stop-opacity="1" />
+                <stop offset="100%" stop-color="currentColor" stop-opacity="0" />
+              </linearGradient>
+            </defs>
+
+            <path class="rf-line-in" stroke="url(#rf-fade-top)" d="M 66 0 L 66 40 C 66 150, 160 205, 170 270" />
+            <path class="rf-line-in" stroke="url(#rf-fade-top)" d="M 180 0 V 270" />
+            <path class="rf-line-in" stroke="url(#rf-fade-top)" d="M 294 0 L 294 40 C 294 150, 200 205, 190 270" />
+            <path class="rf-line-in" stroke="url(#rf-fade-top)" d="M 114 0 L 114 104 C 114 185, 168 220, 175 270" />
+            <path class="rf-line-in" stroke="url(#rf-fade-top)" d="M 246 0 L 246 104 C 246 185, 192 220, 185 270" />
+
+            <g class="rf-ambient-layer">
+              <path class="rf-ambient" d="M 66 0 L 66 40 C 66 150, 160 205, 170 270" />
+              <path class="rf-ambient" d="M 180 0 V 270" />
+              <path class="rf-ambient" d="M 294 0 L 294 40 C 294 150, 200 205, 190 270" />
+              <path class="rf-ambient" d="M 114 0 L 114 104 C 114 185, 168 220, 175 270" />
+              <path class="rf-ambient" d="M 246 0 L 246 104 C 246 185, 192 220, 185 270" />
+              <path class="rf-ambient" d="M 180 270 V 540" />
+            </g>
+
+            <g class="rf-streams" id="rf-streams-mobile"></g>
+
+            <path class="rf-line-out" stroke="url(#rf-fade-bottom)" d="M 180 270 V 540" />
+          </svg>
+
+          <div class="rf-src-node" data-source="audiostream"
+            style="--dx: 14.5%; --dy: 15%; --mx: 18.3%; --my: 7.4%;">
+            <span class="rf-icon" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4.5 12h7a3 3 0 0 0 .4-5.97A4.2 4.2 0 0 0 4 5.4a3.2 3.2 0 0 0 .5 6.6Z" />
+              </svg>
+            </span>
+            <span>AudioStream</span>
+          </div>
+
+          <div class="rf-src-node" data-source="subsonic"
+            style="--dx: 11.5%; --dy: 32%; --mx: 50%; --my: 7.4%;">
+            <span class="rf-icon" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 11V7M6.5 12V4M10 11V6M13.5 10V7" />
+              </svg>
+            </span>
+            <span>Subsonic</span>
+          </div>
+
+          <div class="rf-src-node" data-source="jellyfin"
+            style="--dx: 14.5%; --dy: 50%; --mx: 81.7%; --my: 7.4%;">
+            <span class="rf-icon" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5.5 4.2 12 8l-6.5 3.8V4.2Z" />
+              </svg>
+            </span>
+            <span>Jellyfin</span>
+          </div>
+
+          <div class="rf-src-node" data-source="local"
+            style="--dx: 11.5%; --dy: 68%; --mx: 31.7%; --my: 19.3%;">
+            <span class="rf-icon" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path
+                  d="M2.2 4.5A1.3 1.3 0 0 1 3.5 3.2h3l1.3 1.3h4.7a1.3 1.3 0 0 1 1.3 1.3v5.7a1.3 1.3 0 0 1-1.3 1.3h-9a1.3 1.3 0 0 1-1.3-1.3V4.5Z" />
+              </svg>
+            </span>
+            <span>Local</span>
+          </div>
+
+          <div class="rf-src-node" data-source="smb"
+            style="--dx: 14.5%; --dy: 85%; --mx: 68.3%; --my: 19.3%;">
+            <span class="rf-icon" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
+                stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2.5" y="2.8" width="11" height="4" rx="1" />
+                <rect x="2.5" y="9.2" width="11" height="4" rx="1" />
+              </svg>
+            </span>
+            <span>SMB</span>
+          </div>
+
+          <div class="rf-core" aria-hidden="true">
+            <span class="rf-core-mark"></span>
+          </div>
+
+          <div class="rf-dev-node" data-device="walkman" style="--dx: 67.3%; --my: 69.3%;">
+            <span class="rf-beam-dot" aria-hidden="true"></span>
+            <span class="rf-dev-chip">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="4" y="2" width="8" height="12" rx="1.8" />
+                <circle cx="8" cy="10.5" r="1.5" />
+              </svg>
+              <span>Walkman</span>
+            </span>
+          </div>
+
+          <div class="rf-dev-node" data-device="car" style="--dx: 79.8%; --my: 81.9%;">
+            <span class="rf-beam-dot" aria-hidden="true"></span>
+            <span class="rf-dev-chip">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="5.5" y="2" width="5" height="3" rx="0.6" />
+                <rect x="4.5" y="5" width="7" height="9" rx="1.5" />
+              </svg>
+              <span>Car USB</span>
+            </span>
+          </div>
+
+          <div class="rf-dev-node" data-device="hiby" style="--dx: 92.3%; --my: 94.4%;">
+            <span class="rf-beam-dot" aria-hidden="true"></span>
+            <span class="rf-dev-chip">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4.2 4.5 6.5 2.2h5.3a1 1 0 0 1 1 1v9.6a1 1 0 0 1-1 1H4.2a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1Z" />
+              </svg>
+              <span>HiBy SD</span>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band band-inverted preview-band" aria-labelledby="preview-heading">
+    <div class="wrap">
+      <div class="preview-head">
+        <h2 class="section-title" id="preview-heading">One workspace for every drive.</h2>
+        <p class="preview-sub">Manage sources, connected players, sync rules, and live transfers from one native desktop
+          window.</p>
+      </div>
       <div class="preview-frame">
         <picture>
           <source srcset="assets/screenshot-dark.png" media="(prefers-color-scheme: dark)" />
           <img src="assets/screenshot-light.png"
             alt="AudioSync desktop workspace showing music sources, connected devices, sync rules, and an active transfer"
-            width="1120" height="760" fetchpriority="high" />
+            width="1120" height="760" loading="lazy" />
         </picture>
       </div>
     </div>
   </section>
 
-  <section class="band band-inverted bento-band" aria-labelledby="bento-heading">
+  <section class="band band-primary bento-band" aria-labelledby="bento-heading">
     <div class="wrap">
       <div class="bento-head">
-        <h2 class="bento-title" id="bento-heading">Built for offline players.</h2>
-        <span class="version-pill" id="latest-version">v0.2.1</span>
+        <h2 class="bento-title" id="bento-heading">How syncing works</h2>
+        <span class="version-pill" id="latest-version">v0.3.2</span>
       </div>
 
       <div class="bento-grid">
-        <article class="bento-card solid span-7">
+        <article class="bento-card bento-surface span-7">
           <div>
-            <h3>Any library.</h3>
+            <span class="bento-kicker">01</span>
+            <h3>Five source types</h3>
             <p>
-              Pull tracks from local folders, SMB shares, Subsonic or Navidrome, Jellyfin, and AudioStream.
+              Read directly from local folders, SMB shares, Subsonic / Navidrome, Jellyfin, and AudioStream.
             </p>
           </div>
           <div class="tag-row">
-            <span>LOCAL</span>
+            <span>Local</span>
             <span>SMB</span>
-            <span>NAVIDROME</span>
-            <span>JELLYFIN</span>
-            <span>AUDIOSTREAM</span>
+            <span>Subsonic</span>
+            <span>Jellyfin</span>
+            <span>AudioStream</span>
           </div>
         </article>
 
-        <article class="bento-card outline span-5">
+        <article class="bento-card bento-surface span-5">
           <div>
-            <h3>Plug in, walk away.</h3>
+            <span class="bento-kicker">02</span>
+            <h3>Automatic drive detection</h3>
             <p>
-              Matches USB players and SD cards by volume ID and syncs automatically from the system tray.
+              Recognizes USB players and SD cards by volume serial and starts syncing from the system tray.
             </p>
           </div>
-        </article>
-
-        <article class="bento-card outline span-5">
-          <div>
-            <h3>Only what fits.</h3>
-            <p>
-              Filter by artists, albums, or playlists, and organize into Artist/Album, Album, Playlist, or flat folders.
-            </p>
+          <div class="bento-meta">
+            <span class="bento-live-dot" aria-hidden="true"></span>
+            <span>Auto-sync on attach</span>
           </div>
         </article>
 
-        <article class="bento-card solid span-7">
+        <article class="bento-card bento-surface span-5">
           <div>
-            <h3>Convert &amp; verify on the fly.</h3>
+            <span class="bento-kicker">03</span>
+            <h3>Filters and folder layouts</h3>
             <p>
-              Transcode FLAC to Opus, MP3, M4A, OGG, or WAV with FFmpeg without touching originals. Preview changes
-              first, write atomically, and pick Keep all or Mirror mode.
+              Limit a rule to specific artists, albums, or playlists. Keep original paths or sort by Artist/Album,
+              Album, Playlist, or flat.
+            </p>
+          </div>
+          <div class="bento-path">Artist <em>/</em> Album <em>/</em> Track</div>
+        </article>
+
+        <article class="bento-card bento-solid span-7">
+          <div>
+            <span class="bento-kicker">04</span>
+            <h3>Transcoding and atomic writes</h3>
+            <p>
+              Convert FLAC to Opus, MP3, M4A, OGG, or WAV via FFmpeg without modifying originals. Preview changes first
+              and choose Keep all or Mirror.
             </p>
           </div>
           <div class="tag-row">
-            <span>FLAC &rarr; OPUS</span>
-            <span>PREVIEW</span>
-            <span>ATOMIC</span>
-            <span>KEEP ALL / MIRROR</span>
+            <span>FLAC <em>&rarr;</em> Opus</span>
+            <span>Atomic writes</span>
+            <span>Keep all / Mirror</span>
           </div>
         </article>
       </div>
     </div>
   </section>
 
-  <footer class="band band-primary footer-band">
+  <footer class="band band-inverted footer-band">
     <div class="wrap footer-inner">
       <div class="footer-left">
         <span class="footer-brand">AudioSync</span>
-        <span class="footer-meta">Windows &middot; macOS &middot; Linux &middot; Optional FFmpeg</span>
+        <span class="footer-meta">Windows &middot; macOS &middot; Linux</span>
       </div>
       <div class="footer-links">
         <a href="https://github.com/PXR05/audiosync" target="_blank" rel="noopener">GitHub</a>
         <a href="https://github.com/PXR05/audiosync/releases" target="_blank" rel="noopener">Releases</a>
-        <a href="https://github.com/PXR05/audiosync/issues" target="_blank" rel="noopener">Issues</a>
       </div>
     </div>
   </footer>
