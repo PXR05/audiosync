@@ -1,8 +1,6 @@
 package desktop
 
 import (
-	"runtime"
-
 	"github.com/egoist/mygo/ui"
 )
 
@@ -39,24 +37,24 @@ type palette struct {
 var (
 	lightPalette = palette{
 		dark:           false,
-		bg:             ui.Hex("#fbfbfb"),
+		bg:             ui.Hex("#f3f3ef"),
 		surface:        ui.Hex("#ffffff"),
-		surfaceRaised:  ui.Hex("#f1f1f1"),
-		surfaceSubtle:  ui.Hex("#eeeeee"),
-		surfacePressed: ui.Hex("#dddddd"),
+		surfaceRaised:  ui.Hex("#ebebe5"),
+		surfaceSubtle:  ui.Hex("#e5e5df"),
+		surfacePressed: ui.Hex("#d8d8d0"),
 		inputBg:        ui.Hex("#ffffff"),
-		fg:             ui.Hex("#333333"),
-		fgStrong:       ui.Hex("#161616"),
-		muted:          ui.Hex("#5c5c5c"),
-		faint:          ui.Hex("#6b6b6b"),
-		border:         ui.RGBA(0, 0, 0, 0.10),
-		borderStrong:   ui.RGBA(0, 0, 0, 0.20),
-		navRule:        ui.Hex("#e0e0e0"),
-		dot:            ui.Hex("#dcdcdc"),
-		sheen:          ui.RGBA(0, 0, 0, 0.05),
+		fg:             ui.Hex("#262624"),
+		fgStrong:       ui.Hex("#0e0e0e"),
+		muted:          ui.Hex("#585852"),
+		faint:          ui.Hex("#74746e"),
+		border:         ui.RGBA(14, 14, 14, 0.14),
+		borderStrong:   ui.RGBA(14, 14, 14, 0.26),
+		navRule:        ui.RGBA(14, 14, 14, 0.18),
+		dot:            ui.RGBA(14, 14, 14, 0.14),
+		sheen:          ui.RGBA(14, 14, 14, 0.03),
 		sheenAngle:     0,
-		primaryBg:      ui.Hex("#161616"),
-		primaryFg:      ui.Hex("#fbfbfb"),
+		primaryBg:      ui.Hex("#0e0e0e"),
+		primaryFg:      ui.Hex("#f3f3ef"),
 		ok:             ui.Hex("#159447"),
 		okSoft:         ui.RGBA(21, 148, 71, 0.12),
 		live:           ui.Hex("#3b5cf6"),
@@ -69,24 +67,24 @@ var (
 
 	darkPalette = palette{
 		dark:           true,
-		bg:             ui.Hex("#0c0c0c"),
+		bg:             ui.Hex("#0e0e0e"),
 		surface:        ui.Hex("#161616"),
-		surfaceRaised:  ui.Hex("#1f1f1f"),
+		surfaceRaised:  ui.Hex("#1c1c1c"),
 		surfaceSubtle:  ui.Hex("#242424"),
-		surfacePressed: ui.Hex("#333333"),
-		inputBg:        ui.Hex("#0f0f0f"),
-		fg:             ui.Hex("#d8d8d8"),
-		fgStrong:       ui.Hex("#fafafa"),
-		muted:          ui.Hex("#aeaeae"),
-		faint:          ui.Hex("#8f8f8f"),
-		border:         ui.RGBA(255, 255, 255, 0.10),
-		borderStrong:   ui.RGBA(255, 255, 255, 0.20),
-		navRule:        ui.Hex("#2e2e2e"),
-		dot:            ui.Hex("#2a2a2a"),
-		sheen:          ui.RGBA(255, 255, 255, 0.035),
+		surfacePressed: ui.Hex("#303030"),
+		inputBg:        ui.Hex("#101010"),
+		fg:             ui.Hex("#dcdcd6"),
+		fgStrong:       ui.Hex("#ffffff"),
+		muted:          ui.Hex("#a6a6a0"),
+		faint:          ui.Hex("#84847e"),
+		border:         ui.RGBA(255, 255, 255, 0.13),
+		borderStrong:   ui.RGBA(255, 255, 255, 0.24),
+		navRule:        ui.RGBA(255, 255, 255, 0.16),
+		dot:            ui.RGBA(255, 255, 255, 0.12),
+		sheen:          ui.RGBA(255, 255, 255, 0.025),
 		sheenAngle:     180,
-		primaryBg:      ui.Hex("#fafafa"),
-		primaryFg:      ui.Hex("#0c0c0c"),
+		primaryBg:      ui.Hex("#ffffff"),
+		primaryFg:      ui.Hex("#0e0e0e"),
 		ok:             ui.Hex("#6bd586"),
 		okSoft:         ui.RGBA(107, 213, 134, 0.14),
 		live:           ui.Hex("#6b8fff"),
@@ -123,12 +121,8 @@ func makeTheme(dark bool) *ui.Theme {
 	t.Danger = p.danger
 	t.Success = p.ok
 	t.Radius = 0
-	t.FontSize = 14
-	t.Font = map[string]string{
-		"windows": "Cascadia Mono",
-		"darwin":  "Menlo",
-		"linux":   "DejaVu Sans Mono",
-	}[runtime.GOOS]
+	t.FontSize = 13.5
+	t.Font = fontPixel
 	t.Accent = p.primaryBg
 	t.AccentText = p.primaryFg
 	t.AccentHover = p.muted

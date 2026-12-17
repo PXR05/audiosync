@@ -283,8 +283,10 @@ func (s *Screen) renderRuleRows(c *ui.Context) {
 			key:        "rule:" + mapping.ID,
 			index:      i + 1,
 			icon:       sourceTypeIcon(src.Type),
-			title:      srcName + " → " + devName,
+			title:      srcName,
+			titleRight: devName,
 			sub:        ruleSubtext(mapping),
+			tags:       ruleTags(mapping, st.Connected),
 			action:     "Sync",
 			actionKind: btnFlush,
 			disabled:   !st.Connected || !mapping.Enabled,
@@ -434,7 +436,7 @@ func (s *Screen) deviceTile(c *ui.Context, st devices.DeviceStatus, index, mappi
 	if tile.Hovered() {
 		tile.Background(p.surfaceSubtle)
 	} else {
-		surfaceSheen(tile, p)
+		tile.Background(p.surface)
 	}
 
 	tile.Children(func() {

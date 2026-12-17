@@ -10,6 +10,7 @@ func parsePixelIcon(children string) *ui.SVG {
 }
 
 var (
+	iconLogoCircle   = parsePixelIcon(`<path d="M8 3h8v2H8zm-2 2h12v2H6zm-2 2h16v2H4zm-1 2h18v6H3zm1 6h16v2H4zm2 2h12v2H6zm2 2h8v2H8z"/>`)
 	iconOverview     = parsePixelIcon(`<path d="M4 20h16v2H4zm16-10h2v10h-2zM2 10h2v10H2zm2-2h2v2H4zm2-2h2v2H6zm2-2h2v2H8zm2-2h4v2h-4zm4 2h2v2h-2zm2 2h2v2h-2zm2 2h2v2h-2zM8 14h2v6H8zm2-2h4v2h-4zm4 2h2v6h-2z"/>`)
 	iconSources      = parsePixelIcon(`<path d="M4 12h4v2H4zm-2 2h2v4H2zm2 4h4v2H4zM8 6h2v12H8zm10 0h2v12h-2zm-6 8h2v4h-2zm2-2h4v2h-4zm0 6h4v2h-4zM10 4h8v2h-8z"/>`)
 	iconDevices      = parsePixelIcon(`<path d="M20 22H4V20H6V14H8V20H16V14H18V20H20V22ZM4 20H2V4H4V20ZM22 20H20V6H22V20ZM16 14H8V12H16V14ZM12 10H6V6H12V10ZM20 6H18V4H20V6ZM18 4H4V2H18V4Z"/>`)

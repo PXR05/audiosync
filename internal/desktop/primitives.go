@@ -28,11 +28,11 @@ func label(c *ui.Context, text string) ui.Element {
 }
 
 func hint(c *ui.Context, text string) ui.Element {
-	return ui.Text(c, text).SingleLine().FontSize(11.5).TextColor(pal(c).muted)
+	return ui.Text(c, text).SingleLine().Font(fontMono).FontSize(11).TextColor(pal(c).muted)
 }
 
 func faintText(c *ui.Context, text string) ui.Element {
-	return ui.Text(c, text).SingleLine().FontSize(11).TextColor(pal(c).faint)
+	return ui.Text(c, text).SingleLine().Font(fontMono).FontSize(11).TextColor(pal(c).faint)
 }
 
 func squircle(c *ui.Context, icon *ui.SVG, size float32, variant string) ui.Element {
@@ -98,16 +98,16 @@ func statusDot(c *ui.Context, state string) {
 	p := pal(c)
 	switch state {
 	case "live":
-		d := ui.Box(c).Size(8, 8).Radius(2).Background(p.live).Shrink(0)
+		d := ui.Box(c).Size(8, 8).Background(p.live).Shrink(0)
 		if !c.Preferences().ReduceMotion {
 			phase := d.Loop("pulse", 1600*time.Millisecond, ui.Bounce(ui.EaseInOut))
 			scale := 1 + 0.35*phase
 			d.Scale(scale, scale).Opacity(1 - 0.4*phase)
 		}
 	case "online":
-		ui.Box(c).Size(8, 8).Radius(2).Background(p.ok).Shrink(0)
+		ui.Box(c).Size(8, 8).Background(p.ok).Shrink(0)
 	default:
-		ui.Box(c).Size(8, 8).Radius(2).Border(1.5, p.muted).Shrink(0)
+		ui.Box(c).Size(8, 8).Border(1.5, p.muted).Shrink(0)
 	}
 }
 
@@ -118,7 +118,7 @@ func progressBar(c *ui.Context, pct float32, variant string) {
 	} else if pct > 1 {
 		pct = 1
 	}
-	track := ui.Box(c).FillWidth().Height(6).Background(p.dot).Label(fmt.Sprintf("%.0f%%", pct*100))
+	track := ui.Box(c).FillWidth().Height(12).Background(p.surface).Border(1, p.border).Label(fmt.Sprintf("%.0f%%", pct*100))
 	animPct := track.AnimateWith("width", pct, 120*time.Millisecond, ui.Linear)
 
 	fillCol := p.fgStrong
@@ -131,8 +131,33 @@ func progressBar(c *ui.Context, pct float32, variant string) {
 		fillCol = p.warn
 	}
 
-	track.Children(func() {
-		ui.Box(c).WidthPercent(animPct * 100).FillHeight().Background(fillCol)
+	track.DrawOver(func(painter *ui.Painter, r ui.Rect) {
+		innerX := r.X + 2
+		innerY := r.Y + 2
+		innerW := r.W - 4
+		innerH := r.H - 4
+		if innerW <= 0 || innerH <= 0 {
+			return
+		}
+		const cellW, gap = float32(7), float32(2)
+		step := cellW + gap
+		count := int((innerW + gap) / step)
+		if count <= 0 {
+			return
+		}
+		lit := int(animPct*float32(count) + 0.5)
+		for i := 0; i < count; i++ {
+			col := p.surfaceSubtle
+			if i < lit {
+				col = fillCol
+			}
+			painter.Fill(ui.Rect{
+				X: innerX + float32(i)*step,
+				Y: innerY,
+				W: cellW,
+				H: innerH,
+			}, col, 0)
+		}
 	})
 }
 
@@ -218,15 +243,7 @@ func btnIcons(c *ui.Context, text string, variant btnVariant, sm bool, leadIcon,
 	if b.Pressed() {
 		b.Opacity(0.78)
 	}
-	if variant == btnDefault || variant == btnFlush {
-		if !b.Hovered() {
-			surfaceSheen(b, p)
-		} else {
-			b.Background(bg)
-		}
-	} else {
-		b.Background(bg)
-	}
+	b.Background(bg)
 	if b.Focused() {
 		bd = p.live
 	}
@@ -323,7 +340,7 @@ func switchRow(c *ui.Context, on *bool, title, desc string, isFirst, isLast bool
 		ui.Column(c).Grow(1).Basis(0).Gap(2).Children(func() {
 			ui.Text(c, title).FontSize(13).TextColor(p.fgStrong)
 			if desc != "" {
-				ui.Text(c, desc).FontSize(12).TextColor(p.muted)
+				ui.Text(c, desc).Font(fontMono).FontSize(11.5).TextColor(p.muted)
 			}
 		})
 		sw = sharpSwitch(c, on, title)
@@ -400,7 +417,7 @@ func fieldRow(c *ui.Context, left, right func()) {
 
 func styledInput(c *ui.Context, value *string, placeholder string, password bool) ui.Element {
 	p := pal(c)
-	inp := ui.TextInput(c, value).Height(34).Padding(0, 10).Background(p.inputBg)
+	inp := ui.TextInput(c, value).Height(34).Padding(0, 10).Font(fontMono).Background(p.inputBg)
 	bd := p.borderStrong
 	if inp.Focused() {
 		bd = p.live
@@ -434,7 +451,7 @@ func styledNumber(c *ui.Context, value *int, lo, hi int, w float32, onChange fun
 		return numInputState{text: strconv.Itoa(*value), last: *value}
 	})
 	wrap.Children(func() {
-		inp := ui.TextInput(c, &st.text).FillWidth().Height(34).Padding(0, 10).Background(p.inputBg)
+		inp := ui.TextInput(c, &st.text).FillWidth().Height(34).Padding(0, 10).Font(fontMono).Background(p.inputBg)
 		bd := p.borderStrong
 		if inp.Focused() {
 			bd = p.live
@@ -565,9 +582,9 @@ func emptyPane(c *ui.Context, icon *ui.SVG, title, message, ctaLabel string, onC
 	box.Children(func() {
 		squircle(c, icon, 34, "")
 		if title != "" {
-			ui.Text(c, title).FontSize(14).Bold().TextColor(p.fgStrong).TextAlign(ui.Center)
+			ui.Text(c, title).FontSize(14).TextColor(p.fgStrong).TextAlign(ui.Center)
 		}
-		ui.Text(c, message).FontSize(12).TextColor(p.muted).MaxWidth(340).TextAlign(ui.Center)
+		ui.Text(c, message).Font(fontMono).FontSize(11.5).TextColor(p.muted).MaxWidth(340).TextAlign(ui.Center)
 		if ctaLabel != "" && onCTA != nil {
 			btn(c, ctaLabel, btnPrimary, true, onCTA).Margin(4, 0, 0, 0)
 		}
@@ -623,7 +640,7 @@ func loadingPane(c *ui.Context, message string) {
 		ui.Box(c).Size(34, 34).Background(p.bg).Border(1, p.border).Center().Shrink(0).Children(func() {
 			spinner(c, 16)
 		})
-		ui.Text(c, message).FontSize(12).TextColor(p.muted).MaxWidth(340).TextAlign(ui.Center)
+		ui.Text(c, message).Font(fontMono).FontSize(11.5).TextColor(p.muted).MaxWidth(340).TextAlign(ui.Center)
 	})
 }
 
@@ -669,8 +686,13 @@ func testBanner(c *ui.Context, text, variant string) {
 		bg, fg = p.dangerSoft, p.danger
 	}
 	ui.Row(c).FillWidth().Padding(11, 16).Background(bg).BorderWidth(1, 0, 0, 0).BorderColor(p.border).Children(func() {
-		ui.Text(c, text).FontSize(12).TextColor(fg).Grow(1).Basis(0).Selectable()
+		ui.Text(c, text).Font(fontMono).FontSize(11.5).TextColor(fg).Grow(1).Basis(0).Selectable()
 	})
+}
+
+type ruleTag struct {
+	text      string
+	highlight bool
 }
 
 type gridRowOpts struct {
@@ -679,8 +701,10 @@ type gridRowOpts struct {
 	icon       *ui.SVG
 	iconStyle  string
 	title      string
+	titleRight string
 	sub        string
 	subColor   ui.Color
+	tags       []ruleTag
 	action     string
 	actionKind btnVariant
 	disabled   bool
@@ -690,32 +714,63 @@ type gridRowOpts struct {
 
 func gridRow(c *ui.Context, o gridRowOpts) {
 	p := pal(c)
+	accessTitle := o.title
+	if o.titleRight != "" {
+		accessTitle += " → " + o.titleRight
+	}
+	tooltip := accessTitle
+	if o.sub != "" {
+		tooltip += " · " + o.sub
+	}
 	r := ui.Row(c.Key(o.key)).FillWidth().MinHeight(58).AlignItems(ui.Stretch).BorderWidth(0, 0, 1, 0).BorderColor(p.border)
 	r.Children(func() {
-		mainBtn := ui.ButtonBase(c).Label(o.title).Tooltip(o.title+" · "+o.sub).Grow(1).Basis(0).
+		mainBtn := ui.ButtonBase(c).Label(accessTitle).Tooltip(tooltip).Grow(1).Basis(0).
 			Padding(10, 16).Gap(12).AlignItems(ui.Center).Justify(ui.Start).OnClick(o.onEdit)
 		if o.onEdit != nil && mainBtn.Hovered() {
 			mainBtn.Background(p.surfaceSubtle)
 		} else {
-			surfaceSheen(mainBtn, p)
+			mainBtn.Background(p.surface)
 		}
 		mainBtn.Children(func() {
 			if o.index > 0 {
-				faintText(c, fmt.Sprintf("%02d", o.index)).Width(20)
+				ui.Text(c, fmt.Sprintf("%02d", o.index)).SingleLine().FontSize(11).TextColor(p.live).Width(20)
 			}
-			squircle(c, o.icon, 34, o.iconStyle)
-			ui.Column(c).Grow(1).Basis(0).Gap(2).Clip().Children(func() {
-				label(c, o.title).Bold()
-				sub := hint(c, o.sub)
-				if o.subColor != (ui.Color{}) {
-					sub.TextColor(o.subColor)
+			squircle(c, o.icon, 32, o.iconStyle)
+			ui.Column(c).Grow(1).Basis(0).Gap(4).Clip().Children(func() {
+				if o.titleRight != "" {
+					ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Clip().Children(func() {
+						label(c, o.title)
+						ui.Text(c, "→").SingleLine().FontSize(13).TextColor(p.live)
+						label(c, o.titleRight)
+					})
+				} else {
+					label(c, o.title)
+				}
+				if len(o.tags) > 0 {
+					ui.Row(c).FillWidth().Gap(5).Wrap().Children(func() {
+						for _, tg := range o.tags {
+							bd, fg := p.border, p.muted
+							if tg.highlight {
+								bd = p.live
+								fg = p.fgStrong
+							}
+							ui.Row(c).Padding(2, 6).Background(p.bg).Border(1, bd).AlignItems(ui.Center).Shrink(0).Children(func() {
+								ui.Text(c, tg.text).SingleLine().FontSize(10.5).TextColor(fg)
+							})
+						}
+					})
+				} else if o.sub != "" {
+					sub := hint(c, o.sub)
+					if o.subColor != (ui.Color{}) {
+						sub.TextColor(o.subColor)
+					}
 				}
 			})
 		})
 		if o.action != "" {
 			vRule(c, p.border)
 			act := btn(c, o.action, o.actionKind, true, o.onAction).
-				MinWidth(76).FillHeight().Padding(0, 16).Disabled(o.disabled)
+				MinWidth(80).FillHeight().Padding(0, 16).Disabled(o.disabled)
 			act.BorderWidth(0)
 		}
 	})

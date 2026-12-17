@@ -196,6 +196,29 @@ func ruleSubtext(m config.SyncMapping) string {
 	return sub
 }
 
+func ruleTags(m config.SyncMapping, connected bool) []ruleTag {
+	dir := "/"
+	if m.TargetSubDir != "" {
+		dir += m.TargetSubDir
+	} else {
+		dir += "Root"
+	}
+	tags := []ruleTag{
+		{text: dir},
+		{text: structureLabel(m.FolderStructure)},
+		{text: scopeSummary(m)},
+	}
+	if conv := strings.TrimPrefix(conversionSummary(m), " · "); conv != "" {
+		tags = append(tags, ruleTag{text: conv, highlight: true})
+	}
+	if !m.Enabled {
+		tags = append(tags, ruleTag{text: "Paused"})
+	} else if !connected {
+		tags = append(tags, ruleTag{text: "Offline"})
+	}
+	return tags
+}
+
 func storageUsagePct(totalBytes, freeBytes uint64) float32 {
 	if totalBytes == 0 {
 		return 0
@@ -238,7 +261,7 @@ func jobSubtitle(j syncer.SyncJob) string {
 }
 
 func jobStatsSummary(j syncer.SyncJob) string {
-	s := fmt.Sprintf("+%d copied · =%d skipped · -%d deleted", j.FilesCopied, j.FilesSkipped, j.FilesDeleted)
+	s := fmt.Sprintf("%d copied · %d skipped · %d deleted", j.FilesCopied, j.FilesSkipped, j.FilesDeleted)
 	if j.FilesFailed > 0 {
 		s += fmt.Sprintf(" · %d failed", j.FilesFailed)
 	}

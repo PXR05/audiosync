@@ -22,6 +22,8 @@ func newTester(view func(*ui.Context), w, h int) *ui.Tester {
 	if os.Getenv("AUDIOSYNC_SCREENSHOTS") == "" {
 		tt.SetScale(0.25)
 		tt.SetPreferences(ui.Preferences{ReduceTransparency: true})
+	} else {
+		tt.SetScale(2)
 	}
 	return tt
 }

@@ -170,7 +170,7 @@ func main() {
 			MinHeight:       600,
 			TitleBarStyle:   mygo.TitleBarHidden,
 			Hidden:          startHidden,
-			BackgroundColor: "light-dark(#fbfbfb, #0c0c0c)",
+			BackgroundColor: "light-dark(#f3f3ef, #0e0e0e)",
 			StateKey:        "main",
 			Content:         ui.View(screen.View),
 		})

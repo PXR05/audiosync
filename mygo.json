@@ -1,7 +1,7 @@
 {
   "name": "AudioSync",
   "identifier": "com.audiosync.app",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "out": "build",
   "buildCommand": "go run ./scripts/build_cli.go",
   "updates": {

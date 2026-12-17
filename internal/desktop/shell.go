@@ -58,20 +58,16 @@ func (s *Screen) titlebar(c *ui.Context) {
 			brand.Background(p.surfaceSubtle)
 		}
 		brand.Children(func() {
-			dotBorder := ui.RGBA(0, 0, 0, 0.2)
-			if p.dark {
-				dotBorder = ui.Transparent
-			}
-			ui.Box(c).Size(12, 12).Radius(6).Background(ui.Hex("#ffffff")).Border(1, dotBorder).Shrink(0)
-			ui.Text(c, "AUDIOSYNC").SingleLine().FontSize(11).Bold().LetterSpacing(1.1).TextColor(p.fgStrong)
+			ui.Icon(c, iconLogoCircle).Size(14, 14).TextColor(p.fgStrong).Shrink(0)
+			ui.Text(c, "AudioSync").SingleLine().FontSize(12.5).TextColor(p.fgStrong)
 			if mygo.IsDev() {
 				ui.Row(c).Padding(2, 6).Margin(0, 0, 0, 2).Background(p.warnSoft).Border(1, p.warn).Children(func() {
-					ui.Text(c, "DEV").SingleLine().FontSize(9.5).Bold().LetterSpacing(0.6).TextColor(p.warn)
+					ui.Text(c, "DEV").SingleLine().FontSize(9.5).TextColor(p.warn)
 				})
 			}
 			if hasUpdate {
 				ui.Row(c).Padding(2, 6).Margin(0, 0, 0, 2).Background(p.liveSoft).Border(1, p.live).Children(func() {
-					ui.Text(c, "UPDATE").SingleLine().FontSize(9.5).Bold().LetterSpacing(0.6).TextColor(p.live)
+					ui.Text(c, "UPDATE").SingleLine().FontSize(9.5).TextColor(p.live)
 				})
 			}
 		})
@@ -107,31 +103,33 @@ func (s *Screen) transfersBanner(c *ui.Context, jobs []syncer.SyncJob) {
 		ui.Grid(c).FillWidth().Columns(cols).Gap(1).Background(p.border).Children(func() {
 			for _, j := range jobs {
 				job := j
-				cell := ui.ButtonBase(c.Key("job-cell:"+job.ID)).
-					Label("Transfer details — "+job.DeviceName).
-					Column().FillWidth().Gap(8).Padding(12, 16).AlignItems(ui.Stretch).
-					OnClick(func() { s.openJobDetailDialog(job.ID) })
-				if cell.Hovered() {
-					cell.Background(p.surfaceSubtle)
-				} else {
-					surfaceSheen(cell, p)
-				}
+				cell := ui.Row(c.Key("job-cell:"+job.ID)).FillWidth().AlignItems(ui.Stretch)
+				cell.Background(p.surface)
 				cell.Children(func() {
-					ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(10).Children(func() {
-						ui.Row(c).Grow(1).Basis(0).Gap(10).AlignItems(ui.Center).Children(func() {
+					mainBtn := ui.ButtonBase(c).
+						Label("Transfer details — "+job.DeviceName).
+						Column().Grow(1).Basis(0).Gap(8).Padding(12, 16).AlignItems(ui.Stretch).
+						OnClick(func() { s.openJobDetailDialog(job.ID) })
+					if mainBtn.Hovered() {
+						mainBtn.Background(p.surfaceSubtle)
+					}
+					mainBtn.Children(func() {
+						ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Center).Children(func() {
 							statusDot(c, "live")
 							ui.Column(c).Grow(1).Basis(0).Gap(2).Clip().Children(func() {
-								label(c, job.DeviceName).Bold()
+								label(c, job.DeviceName)
 								hint(c, jobSubtitle(job))
 							})
 						})
-						btn(c, "Cancel", btnDanger, true, func() {
-							if s.service != nil {
-								s.service.CancelJob(job.ID)
-							}
-						})
+						progressBar(c, jobProgress(job), "live")
 					})
-					progressBar(c, jobProgress(job), "live")
+					vRule(c, p.border)
+					cancelBtn := btn(c, "Cancel", btnDanger, true, func() {
+						if s.service != nil {
+							s.service.CancelJob(job.ID)
+						}
+					}).FillHeight().MinWidth(80).Padding(0, 16)
+					cancelBtn.BorderWidth(0)
 				})
 			}
 		})
@@ -194,7 +192,7 @@ func (s *Screen) footer(c *ui.Context, jobs []syncer.SyncJob) {
 		}
 		infoBtn.Children(func() {
 			statusDot(c, dotState)
-			ui.Text(c, text).SingleLine().FontSize(11).TextColor(infoCol)
+			ui.Text(c, text).SingleLine().Font(fontMono).FontSize(11).TextColor(infoCol)
 		})
 
 		if len(jobs) > 0 {

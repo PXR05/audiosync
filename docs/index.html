@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" />
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap" />
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
   <link rel="stylesheet" href="style.css" />
   <script defer src="script.js"></script>
@@ -27,7 +27,9 @@
       <header class="topbar">
         <a class="brand" href="#">
           <span class="brand-mark" aria-hidden="true">
-            <span class="brand-circle"></span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M8 3h8v2H8zm-2 2h12v2H6zm-2 2h16v2H4zm-1 2h18v6H3zm1 6h16v2H4zm2 2h12v2H6zm2 2h8v2H8z" />
+            </svg>
           </span>
           <span>AudioSync</span>
         </a>
@@ -41,7 +43,7 @@
 
         <div class="hero-right">
           <p class="hero-sub">
-            Copy playlists, albums, and folders from AudioStream, Navidrome, Jellyfin, SMB, or local libraries to any
+            Copy your music from AudioStream, Navidrome, Jellyfin, SMB, or local libraries to any
             USB player or SD card.
           </p>
 
@@ -52,9 +54,8 @@
             </a>
             <button class="btn btn-primary split-toggle" id="dl-picker-trigger" type="button"
               popovertarget="dl-picker-panel" aria-expanded="false" aria-label="Choose OS and architecture">
-              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"
-                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M2.5 4.5 6 8l3.5-3.5" />
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M13 16h-2v-2h2v2Zm-2-2H9v-2h2v2Zm4 0h-2v-2h2v2Zm-6-2H7v-2h2v2Zm8 0h-2v-2h2v2ZM7 10H5V8h2v2Zm12 0h-2V8h2v2Z" />
               </svg>
             </button>
 
@@ -172,9 +173,8 @@
           <div class="rf-src-node" data-source="audiostream"
             style="--dx: 14.5%; --dy: 15%; --mx: 18.3%; --my: 7.4%;">
             <span class="rf-icon" aria-hidden="true">
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
-                stroke-linecap="round" stroke-linejoin="round">
-                <path d="M4.5 12h7a3 3 0 0 0 .4-5.97A4.2 4.2 0 0 0 4 5.4a3.2 3.2 0 0 0 .5 6.6Z" />
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M22 10h-4v2h4v-2Zm2 2h-2v6h2v-6Zm-2 6H2v2h20v-2ZM2 12H0v6h2v-6Zm2-2H2v2h2v-2Zm4-2H4v2h4V8Zm8-4h-6v2h6V4Zm-6 2H8v2h2V6Zm0 4H8v2h2v-2Zm8-4h-2v2h2V6Z"/><path d="M20 8h-2v4h2V8Zm-2 4h-2v2h2v-2Z"/>
               </svg>
             </span>
             <span>AudioStream</span>
@@ -183,9 +183,8 @@
           <div class="rf-src-node" data-source="subsonic"
             style="--dx: 11.5%; --dy: 32%; --mx: 50%; --my: 7.4%;">
             <span class="rf-icon" aria-hidden="true">
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
-                stroke-linecap="round" stroke-linejoin="round">
-                <path d="M3 11V7M6.5 12V4M10 11V6M13.5 10V7" />
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M6 7h4v2H6zm0 8h4v2H6zM2 5h2v14H2zm18 0h2v14h-2zM4 19h16v2H4zM4 3h16v2H4zm0 8h16v2H4z"/>
               </svg>
             </span>
             <span>Subsonic</span>
@@ -194,9 +193,8 @@
           <div class="rf-src-node" data-source="jellyfin"
             style="--dx: 14.5%; --dy: 50%; --mx: 81.7%; --my: 7.4%;">
             <span class="rf-icon" aria-hidden="true">
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
-                stroke-linecap="round" stroke-linejoin="round">
-                <path d="M5.5 4.2 12 8l-6.5 3.8V4.2Z" />
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M15 11h-2V9h2zm0 4h-2v-2h2zm-2 2h-2v-2h2zm0-8h-2V7h2zm-2-2H9V5h2zM9 21H7V3h2zm6-8h2v-2h-2zm-6 4h2v2H9z"/>
               </svg>
             </span>
             <span>Jellyfin</span>
@@ -205,10 +203,8 @@
           <div class="rf-src-node" data-source="local"
             style="--dx: 11.5%; --dy: 68%; --mx: 31.7%; --my: 19.3%;">
             <span class="rf-icon" aria-hidden="true">
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
-                stroke-linecap="round" stroke-linejoin="round">
-                <path
-                  d="M2.2 4.5A1.3 1.3 0 0 1 3.5 3.2h3l1.3 1.3h4.7a1.3 1.3 0 0 1 1.3 1.3v5.7a1.3 1.3 0 0 1-1.3 1.3h-9a1.3 1.3 0 0 1-1.3-1.3V4.5Z" />
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M4 4h6v2H4zm0 14h16v2H4zM20 8h2v10h-2zM2 6h2v12H2zm8 0h10v2H10z"/>
               </svg>
             </span>
             <span>Local</span>
@@ -217,26 +213,24 @@
           <div class="rf-src-node" data-source="smb"
             style="--dx: 14.5%; --dy: 85%; --mx: 68.3%; --my: 19.3%;">
             <span class="rf-icon" aria-hidden="true">
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
-                stroke-linecap="round" stroke-linejoin="round">
-                <rect x="2.5" y="2.8" width="11" height="4" rx="1" />
-                <rect x="2.5" y="9.2" width="11" height="4" rx="1" />
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M4 4h6v2H4zm0 14h10v2H4zM20 8h2v6h-2zM2 6h2v12H2zm8 0h10v2H10zm12 12v2h-6v-2z"/><path d="M18 16h2v6h-2z"/>
               </svg>
             </span>
             <span>SMB</span>
           </div>
 
           <div class="rf-core" aria-hidden="true">
-            <span class="rf-core-mark"></span>
+            <svg class="rf-core-mark" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M8 3h8v2H8zm-2 2h12v2H6zm-2 2h16v2H4zm-1 2h18v6H3zm1 6h16v2H4zm2 2h12v2H6zm2 2h8v2H8z"/>
+            </svg>
           </div>
 
           <div class="rf-dev-node" data-device="walkman" style="--dx: 67.3%; --my: 69.3%;">
             <span class="rf-beam-dot" aria-hidden="true"></span>
             <span class="rf-dev-chip">
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
-                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="4" y="2" width="8" height="12" rx="1.8" />
-                <circle cx="8" cy="10.5" r="1.5" />
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M20 22H4V20H6V14H8V20H16V14H18V20H20V22ZM4 20H2V4H4V20ZM22 20H20V6H22V20ZM16 14H8V12H16V14ZM12 10H6V6H12V10ZM20 6H18V4H20V6ZM18 4H4V2H18V4Z"/>
               </svg>
               <span>Walkman</span>
             </span>
@@ -245,10 +239,8 @@
           <div class="rf-dev-node" data-device="car" style="--dx: 79.8%; --my: 81.9%;">
             <span class="rf-beam-dot" aria-hidden="true"></span>
             <span class="rf-dev-chip">
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
-                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="5.5" y="2" width="5" height="3" rx="0.6" />
-                <rect x="4.5" y="5" width="7" height="9" rx="1.5" />
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M19 22H5V20H19V22ZM7 13H17V4H19V13H21V20H19V15H5V20H3V13H5V4H7V13ZM11 11H9V6H11V11ZM15 11H13V6H15V11ZM17 4H7V2H17V4Z"/>
               </svg>
               <span>Car USB</span>
             </span>
@@ -257,9 +249,8 @@
           <div class="rf-dev-node" data-device="hiby" style="--dx: 92.3%; --my: 94.4%;">
             <span class="rf-beam-dot" aria-hidden="true"></span>
             <span class="rf-dev-chip">
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
-                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M4.2 4.5 6.5 2.2h5.3a1 1 0 0 1 1 1v9.6a1 1 0 0 1-1 1H4.2a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1Z" />
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M8 2h12v20H4V6h2V4h2V2zm0 4H6v14h12V4h-8v2H8zm2 0h2v4h-2V6zm4 0h2v4h-2V6z"/>
               </svg>
               <span>HiBy SD</span>
             </span>
@@ -278,8 +269,8 @@
       </div>
       <div class="preview-frame">
         <picture>
-          <source srcset="assets/screenshot-dark.png" media="(prefers-color-scheme: dark)" />
-          <img src="assets/screenshot-light.png"
+          <source srcset="assets/screenshot-dark.webp" media="(prefers-color-scheme: dark)" />
+          <img src="assets/screenshot-light.webp"
             alt="AudioSync desktop workspace showing music sources, connected devices, sync rules, and an active transfer"
             width="1120" height="760" loading="lazy" />
         </picture>
