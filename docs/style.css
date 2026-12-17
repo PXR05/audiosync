@@ -180,7 +180,6 @@ img {
   justify-content: space-between;
   gap: 16px;
   padding: 22px 0;
-  border-bottom: 1px solid var(--stroke);
 }
 
 .brand {
