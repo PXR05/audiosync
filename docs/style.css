@@ -342,9 +342,8 @@ img {
 
 .dl-popover {
   padding: 16px;
-  min-width: 296px;
-  max-width: calc(100vw - 32px);
-  border: 1px solid var(--fg);
+  width: min(360px, calc(100vw - 32px));
+  border: none;
   border-radius: 0;
   background: var(--surface);
   color: var(--fg);
@@ -389,6 +388,11 @@ img {
 
 .dl-group[hidden] {
   display: none;
+}
+
+.dl-group[inert] {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .dl-group-label {
@@ -438,6 +442,9 @@ img {
 }
 
 .seg-static {
+  display: flex;
+  align-items: center;
+  min-block-size: 38px;
   font-size: 0.78rem;
   color: var(--muted);
   padding: 6px 10px;

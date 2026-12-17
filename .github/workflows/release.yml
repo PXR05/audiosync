@@ -56,10 +56,12 @@ jobs:
               build/linux-amd64/*.deb
               build/linux-amd64/*.rpm
               build/linux-amd64/*.tar.gz
+              build/linux-amd64/*.AppImage
               build/linux-amd64/install.sh
               build/linux-arm64/*.deb
               build/linux-arm64/*.rpm
               build/linux-arm64/*.tar.gz
+              build/linux-arm64/*.AppImage
             update_assets: |
               build/linux-amd64/update-linux-amd64.json
               build/linux-arm64/update-linux-arm64.json
@@ -105,6 +107,11 @@ jobs:
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
         shell: bash
         run: go tool mygo build -platform "$TARGETS"
+
+      - name: Build Linux AppImages
+        if: matrix.os == 'Linux'
+        shell: bash
+        run: bash scripts/build-appimage.sh
 
       - name: Check expected packages
         env:

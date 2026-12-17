@@ -155,6 +155,7 @@ func main() {
 		if !mygo.IsDev() {
 			_ = mygo.App.SetOpenAtLogin(settings.OpenAtLogin)
 		}
+		go app.EnsureInstallDirOnUserPath()
 		mygo.Updater.SetPrereleases(settings.IncludePrereleases)
 
 		appTitle := "AudioSync"

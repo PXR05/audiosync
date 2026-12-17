@@ -19,7 +19,7 @@
 
   const osLabels = { windows: "Windows", macos: "macOS", linux: "Linux" };
   const archLabels = { amd64: "x64", arm64: "ARM64" };
-  const pkgLabels = { deb: ".deb", rpm: ".rpm", targz: ".tar.gz" };
+  const pkgLabels = { deb: ".deb", rpm: ".rpm", appimage: ".AppImage", targz: ".tar.gz" };
 
   function detectSync() {
     const ua = navigator.userAgent || "";
@@ -62,6 +62,9 @@
     if (pkg === "rpm") {
       return arch === "arm64" ? match(/aarch64\.rpm$/i) : match(/x86_64\.rpm$/i);
     }
+    if (pkg === "appimage") {
+      return arch === "arm64" ? match(/aarch64\.AppImage$/i) : match(/x86_64\.AppImage$/i);
+    }
     if (pkg === "targz") {
       return arch === "arm64" ? match(/linux-arm64\.tar\.gz$/i) : match(/linux-amd64\.tar\.gz$/i);
     }
@@ -72,6 +75,7 @@
     if (os === "windows") return `audiosync-setup-${arch}.exe`;
     if (os === "macos") return "audiosync.dmg";
     if (pkg === "rpm") return `audiosync.${arch === "arm64" ? "aarch64" : "x86_64"}.rpm`;
+    if (pkg === "appimage") return `audiosync-${arch === "arm64" ? "aarch64" : "x86_64"}.AppImage`;
     if (pkg === "targz") return `audiosync-linux-${arch}.tar.gz`;
     return `audiosync_${arch}.deb`;
   }
@@ -93,7 +97,10 @@
     const isLinux = state.os === "linux";
     if (archRow) archRow.hidden = isMac;
     if (archUniversal) archUniversal.hidden = !isMac;
-    if (pkgRow) pkgRow.hidden = !isLinux;
+    if (pkgRow) {
+      pkgRow.inert = !isLinux;
+      pkgRow.setAttribute("aria-hidden", String(!isLinux));
+    }
 
     const asset = findAsset(state.os, state.arch, state.pkg);
     const url = asset?.browser_download_url || fallbackReleaseUrl;
