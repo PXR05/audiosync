@@ -7,12 +7,15 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
+	"os"
 	"runtime"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/netproxy"
 )
 
 const (
@@ -135,7 +138,9 @@ type Manager struct {
 	pending          *mygo.Update
 	onChange         func(UpdateState)
 	client           *http.Client
+	downloadClient   *http.Client
 	apiBaseURL       string
+	webBaseURL       string
 	currentVersionFn func() string
 	goos             string
 	goarch           string
@@ -147,6 +152,7 @@ type Manager struct {
 type ManagerOptions struct {
 	OnChange         func(UpdateState)
 	APIBaseURL       string
+	WebBaseURL       string
 	CurrentVersionFn func() string
 	GOOS             string
 	GOARCH           string
@@ -166,6 +172,10 @@ func NewManagerWithOptions(opts ManagerOptions) *Manager {
 	if apiBase == "" {
 		apiBase = "https://api.github.com"
 	}
+	webBase := opts.WebBaseURL
+	if webBase == "" {
+		webBase = defaultWebBaseURL
+	}
 	goos := opts.GOOS
 	if goos == "" {
 		goos = runtime.GOOS
@@ -179,6 +189,10 @@ func NewManagerWithOptions(opts ManagerOptions) *Manager {
 		nativeEnabledFn = mygo.Updater.Enabled
 	}
 
+	metaTransport := netproxy.Transport().Clone()
+	dlTransport := netproxy.Transport().Clone()
+	dlTransport.ResponseHeaderTimeout = 30 * time.Second
+
 	cur := curFn()
 	return &Manager{
 		state: UpdateState{
@@ -189,8 +203,10 @@ func NewManagerWithOptions(opts ManagerOptions) *Manager {
 			ReleasesURL:    ReleasesURL,
 		},
 		onChange:         opts.OnChange,
-		client:           &http.Client{Timeout: 15 * time.Second},
+		client:           &http.Client{Transport: metaTransport, Timeout: 15 * time.Second},
+		downloadClient:   &http.Client{Transport: dlTransport},
 		apiBaseURL:       apiBase,
+		webBaseURL:       webBase,
 		currentVersionFn: curFn,
 		goos:             goos,
 		goarch:           goarch,
@@ -236,6 +252,11 @@ func (m *Manager) Check(ctx context.Context, includePrereleases bool) (UpdateSta
 
 	var nativeErr error
 	if nativeEnabled && nativeCheck != nil {
+		if includePrereleases {
+			mygo.Updater.SetSource(NewPrereleaseSource(m.webBaseURL, goos, goarch, current, m.client, m.downloadClient))
+		} else {
+			mygo.Updater.SetSource(nil)
+		}
 		up, err := nativeCheck(ctx)
 		if err == nil {
 			m.mu.Lock()
@@ -378,6 +399,11 @@ func (m *Manager) fetchGitHubRelease(ctx context.Context, apiBase, current strin
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", "AudioSync/"+current)
+	if strings.EqualFold(req.URL.Hostname(), "api.github.com") {
+		if tok := githubTokenFromEnv(); tok != "" {
+			req.Header.Set("Authorization", "Bearer "+tok)
+		}
+	}
 
 	resp, err := m.client.Do(req)
 	if err != nil {
@@ -387,6 +413,19 @@ func (m *Manager) fetchGitHubRelease(ctx context.Context, apiBase, current strin
 
 	if resp.StatusCode == http.StatusNotFound {
 		return githubRelease{}, false, nil
+	}
+	if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests {
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		resp.Body.Close()
+		rel, found, webErr := m.fetchGitHubReleaseWeb(ctx, m.webBaseURL, current, includePrereleases)
+		if webErr == nil {
+			return rel, found, nil
+		}
+		msg := strings.TrimSpace(string(body))
+		if msg != "" {
+			return githubRelease{}, false, fmt.Errorf("github releases: %s (%s); web fallback failed: %v", resp.Status, msg, webErr)
+		}
+		return githubRelease{}, false, fmt.Errorf("github releases: %s; web fallback failed: %v", resp.Status, webErr)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
@@ -424,6 +463,101 @@ func (m *Manager) fetchGitHubRelease(ctx context.Context, apiBase, current strin
 		}
 	}
 	return best, hasBest, nil
+}
+
+func githubTokenFromEnv() string {
+	for _, key := range []string{"GITHUB_TOKEN", "GH_TOKEN"} {
+		if tok := strings.TrimSpace(os.Getenv(key)); tok != "" {
+			return tok
+		}
+	}
+	return ""
+}
+
+func (m *Manager) fetchGitHubReleaseWeb(ctx context.Context, webBase, current string, includePrereleases bool) (githubRelease, bool, error) {
+	base := strings.TrimRight(webBase, "/")
+	if base == "" {
+		base = defaultWebBaseURL
+	}
+
+	if includePrereleases {
+		entries, err := fetchAtomReleases(ctx, m.client, base, current)
+		if err != nil {
+			return githubRelease{}, false, err
+		}
+		var best atomRelease
+		var hasBest bool
+		for _, entry := range entries {
+			if !hasBest || CompareVersions(entry.Tag, best.Tag) > 0 {
+				best = entry
+				hasBest = true
+			}
+		}
+		if !hasBest {
+			return githubRelease{}, false, nil
+		}
+		return githubRelease{
+			TagName:     best.Tag,
+			HTMLURL:     best.HTMLURL,
+			PublishedAt: best.Updated,
+			Body:        htmlToPlainText(best.Content),
+		}, true, nil
+	}
+
+	noRedirect := *m.client
+	noRedirect.CheckRedirect = func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
+	latestEndpoint := fmt.Sprintf("%s/%s/%s/releases/latest", base, RepoOwner, RepoName)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, latestEndpoint, nil)
+	if err != nil {
+		return githubRelease{}, false, err
+	}
+	req.Header.Set("User-Agent", "AudioSync/"+current)
+
+	resp, err := noRedirect.Do(req)
+	if err != nil {
+		return githubRelease{}, false, err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode == http.StatusNotFound {
+		return githubRelease{}, false, nil
+	}
+
+	var tag string
+	switch {
+	case resp.StatusCode >= 300 && resp.StatusCode < 400:
+		loc := resp.Header.Get("Location")
+		tag = extractTagFromURLPath(loc)
+	case resp.StatusCode >= 200 && resp.StatusCode < 300:
+		if resp.Request != nil && resp.Request.URL != nil {
+			tag = extractTagFromURLPath(resp.Request.URL.Path)
+		}
+	default:
+		return githubRelease{}, false, fmt.Errorf("github releases web: %s", resp.Status)
+	}
+	if tag == "" {
+		return githubRelease{}, false, fmt.Errorf("github releases web: could not determine latest tag from %s", latestEndpoint)
+	}
+
+	rel := githubRelease{
+		TagName: tag,
+		HTMLURL: fmt.Sprintf("%s/%s/%s/releases/tag/%s", base, RepoOwner, RepoName, url.PathEscape(tag)),
+	}
+	if entries, atomErr := fetchAtomReleases(ctx, m.client, base, current); atomErr == nil {
+		for _, entry := range entries {
+			if entry.Tag == tag || NormalizeVersion(entry.Tag) == NormalizeVersion(tag) {
+				rel.PublishedAt = entry.Updated
+				rel.Body = htmlToPlainText(entry.Content)
+				if entry.HTMLURL != "" {
+					rel.HTMLURL = entry.HTMLURL
+				}
+				break
+			}
+		}
+	}
+	return rel, true, nil
 }
 
 func (m *Manager) Install(ctx context.Context) (UpdateState, error) {

@@ -3,8 +3,10 @@ package tests
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"audiosync/internal/updater"
@@ -186,5 +188,178 @@ func TestManagerCheck_PrereleasesAndError(t *testing.T) {
 	}
 	if stErr.Status != updater.StatusError || stErr.Error == "" {
 		t.Fatalf("expected StatusError with message, got %+v", stErr)
+	}
+}
+
+func TestManagerCheck_RateLimitFallbackStable(t *testing.T) {
+	apiSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`{"message":"API rate limit exceeded"}`))
+	}))
+	defer apiSrv.Close()
+
+	var webSrv *httptest.Server
+	webSrv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/PXR05/audiosync/releases/latest":
+			http.Redirect(w, r, webSrv.URL+"/PXR05/audiosync/releases/tag/v0.3.2", http.StatusFound)
+		case "/PXR05/audiosync/releases.atom":
+			w.Header().Set("Content-Type", "application/atom+xml")
+			_, _ = w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <entry>
+    <id>tag:github.com,2008:Repository/1/v0.3.2</id>
+    <updated>2026-12-16T14:59:19Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/PXR05/audiosync/releases/tag/v0.3.2"/>
+    <title>v0.3.2</title>
+    <content type="html">&lt;p&gt;Bug fixes and improvements.&lt;/p&gt;</content>
+  </entry>
+</feed>`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer webSrv.Close()
+
+	m := updater.NewManagerWithOptions(updater.ManagerOptions{
+		APIBaseURL:       apiSrv.URL,
+		WebBaseURL:       webSrv.URL,
+		CurrentVersionFn: func() string { return "0.3.0" },
+		GOOS:             "windows",
+		GOARCH:           "amd64",
+		NativeEnabledFn:  func() bool { return false },
+	})
+
+	st, err := m.Check(context.Background(), false)
+	if err != nil {
+		t.Fatalf("Check failed: %v", err)
+	}
+	if st.Status != updater.StatusAvailable || !st.UpdateAvailable {
+		t.Fatalf("expected StatusAvailable, got %+v", st)
+	}
+	if st.LatestVersion != "0.3.2" {
+		t.Fatalf("LatestVersion = %q, want 0.3.2", st.LatestVersion)
+	}
+	if !strings.HasSuffix(st.ReleaseURL, "/releases/tag/v0.3.2") {
+		t.Fatalf("unexpected ReleaseURL: %q", st.ReleaseURL)
+	}
+	if st.PublishedAt != "2026-12-16T14:59:19Z" {
+		t.Fatalf("PublishedAt = %q, want 2026-12-16T14:59:19Z", st.PublishedAt)
+	}
+	if st.ReleaseNotes != "Bug fixes and improvements." {
+		t.Fatalf("ReleaseNotes = %q, want %q", st.ReleaseNotes, "Bug fixes and improvements.")
+	}
+}
+
+func TestManagerCheck_RateLimitFallbackPrerelease(t *testing.T) {
+	apiSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`{"message":"API rate limit exceeded"}`))
+	}))
+	defer apiSrv.Close()
+
+	webSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/PXR05/audiosync/releases.atom" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/atom+xml")
+		_, _ = w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <entry>
+    <id>tag:github.com,2008:Repository/1/v0.2.9</id>
+    <updated>2026-12-10T10:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/PXR05/audiosync/releases/tag/v0.2.9"/>
+    <title>v0.2.9</title>
+  </entry>
+  <entry>
+    <id>tag:github.com,2008:Repository/1/v0.3.0-beta.2</id>
+    <updated>2026-12-15T12:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/PXR05/audiosync/releases/tag/v0.3.0-beta.2"/>
+    <title>v0.3.0-beta.2</title>
+    <content type="html">&lt;p&gt;Beta 2&lt;/p&gt;</content>
+  </entry>
+</feed>`))
+	}))
+	defer webSrv.Close()
+
+	m := updater.NewManagerWithOptions(updater.ManagerOptions{
+		APIBaseURL:       apiSrv.URL,
+		WebBaseURL:       webSrv.URL,
+		CurrentVersionFn: func() string { return "0.2.9" },
+		GOOS:             "windows",
+		GOARCH:           "amd64",
+		NativeEnabledFn:  func() bool { return false },
+	})
+
+	st, err := m.Check(context.Background(), true)
+	if err != nil {
+		t.Fatalf("Check failed: %v", err)
+	}
+	if st.Status != updater.StatusAvailable || st.LatestVersion != "0.3.0-beta.2" {
+		t.Fatalf("expected 0.3.0-beta.2 available, got %+v", st)
+	}
+}
+
+func TestPrereleaseUpdateSource_AtomManifestResolution(t *testing.T) {
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/PXR05/audiosync/releases.atom":
+			w.Header().Set("Content-Type", "application/atom+xml")
+			_, _ = w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <entry>
+    <id>tag:github.com,2008:Repository/1/v0.3.3</id>
+    <updated>2026-12-17T14:00:00Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/PXR05/audiosync/releases/tag/v0.3.3"/>
+    <title>v0.3.3</title>
+  </entry>
+  <entry>
+    <id>tag:github.com,2008:Repository/1/v0.3.2</id>
+    <updated>2026-12-16T14:59:19Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/PXR05/audiosync/releases/tag/v0.3.2"/>
+    <title>v0.3.2</title>
+  </entry>
+</feed>`))
+		case "/PXR05/audiosync/releases/download/v0.3.3/update-windows-amd64.json":
+			http.NotFound(w, r)
+		case "/PXR05/audiosync/releases/download/v0.3.2/update-windows-amd64.json":
+			_, _ = w.Write([]byte(`{"version":"0.3.2","url":"` + srv.URL + `/archive.tar.gz","size":11,"signature":"sig"}`))
+		case "/archive.tar.gz":
+			_, _ = w.Write([]byte("hello-world"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	src := updater.NewPrereleaseSource(srv.URL, "windows", "amd64", "0.3.1", srv.Client(), srv.Client())
+	rc, err := src.Manifest(context.Background(), true)
+	if err != nil {
+		t.Fatalf("Manifest failed: %v", err)
+	}
+	defer rc.Close()
+
+	manifestBytes, err := io.ReadAll(rc)
+	if err != nil {
+		t.Fatalf("ReadAll manifest failed: %v", err)
+	}
+	if !strings.Contains(string(manifestBytes), `"version":"0.3.2"`) {
+		t.Fatalf("expected v0.3.2 manifest after v0.3.3 404, got: %s", manifestBytes)
+	}
+
+	dl, err := src.Open(context.Background(), srv.URL+"/archive.tar.gz")
+	if err != nil {
+		t.Fatalf("Open failed: %v", err)
+	}
+	defer dl.Close()
+
+	got, err := io.ReadAll(dl)
+	if err != nil {
+		t.Fatalf("ReadAll download failed: %v", err)
+	}
+	if string(got) != "hello-world" {
+		t.Fatalf("downloaded = %q, want hello-world", string(got))
 	}
 }
